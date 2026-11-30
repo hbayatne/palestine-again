@@ -98,8 +98,10 @@ const PRESET_GROUPS = [
   {
     group: "Commodities & Indices",
     items: [
-      { symbol: "GC=F", label: "Gold" },
-      { symbol: "SI=F", label: "Silver" },
+      { symbol: "XAUUSD=X", label: "Gold spot /oz (XAU)" },
+      { symbol: "XAGUSD=X", label: "Silver spot /oz (XAG)" },
+      { symbol: "GC=F", label: "Gold futures (GC=F)" },
+      { symbol: "SI=F", label: "Silver futures (SI=F)" },
       { symbol: "CL=F", label: "Crude Oil" },
       { symbol: "NG=F", label: "Natural Gas" },
       { symbol: "^GSPC", label: "S&P 500 Index" },
