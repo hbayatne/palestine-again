@@ -82,6 +82,7 @@ const PRESET_GROUPS = [
       { symbol: "JEPI", label: "JPM Premium Income" },
       { symbol: "SMH", label: "Semiconductors" },
       { symbol: "IWM", label: "Russell 2000" },
+      { symbol: "AMLP", label: "Alerian MLP (AMLP)" },
     ],
   },
   {
@@ -1019,7 +1020,9 @@ async function loadMarketRegime(force = false) {
 
   const reg = computeMarketRegime(data);
   if (!reg.available) {
-    $("regimeContent").innerHTML = `<p class="val-empty-note">${esc(reg.reason || "Market regime unavailable right now.")}</p>`;
+    // Don't clutter the top of the page with an error when internals can't be
+    // reached — just hide the card. (Add a backend URL for reliable data.)
+    card.classList.add("hidden");
     return;
   }
   try { localStorage.setItem(REGIME_CACHE, JSON.stringify({ reg })); } catch { /* ignore */ }

@@ -7,6 +7,12 @@
 //
 // If the network is blocked or an endpoint fails, we degrade gracefully to a
 // deterministic synthetic series so the engine is always demonstrable.
+//
+// When a Backend API URL is configured (☰ Account), candles are fetched from
+// it first — the server reaches Yahoo/Binance directly with no CORS proxy, so
+// it's the reliable path for stocks & funds. Without a backend we fall back to
+// the keyless public sources below.
+import { getApiBase } from "./backend.js";
 
 const BINANCE = "https://api.binance.com/api/v3";
 const COINGECKO = "https://api.coingecko.com/api/v3";
@@ -41,10 +47,11 @@ export function looksLikeCrypto(symbol) {
 }
 
 export async function fetchCandles(symbol, interval = "1d", limit = 400) {
-  // Crypto pairs go to native exchanges first (fast, no proxy needed); every
-  // asset type also falls back to Yahoo, which covers stocks, ETFs, forex,
-  // indices, commodities AND crypto.
+  // Backend first when configured — it proxies Yahoo/Binance server-side with
+  // no CORS hop, so stocks & funds load reliably even when the public proxies
+  // are down. Then crypto exchanges, then the keyless Yahoo proxy race.
   const sources = [];
+  if (getApiBase()) sources.push({ name: "Backend", fn: fromBackend });
   if (looksLikeCrypto(symbol)) {
     sources.push(
       { name: "Binance", fn: fromBinance },
@@ -67,6 +74,19 @@ export async function fetchCandles(symbol, interval = "1d", limit = 400) {
     }
   }
   throw new Error(errors.join(" | ") || "No candle data from any source.");
+}
+
+// Server-side data proxy (server/src/marketData.js). Reliable for every asset
+// type because the server has no CORS restriction.
+async function fromBackend(symbol, interval, limit) {
+  const base = getApiBase();
+  if (!base) throw new Error("no backend");
+  const res = await tfetch(`${base}/api/candles?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}`, 8000);
+  if (!res.ok) throw new Error(`${res.status}`);
+  const json = await res.json();
+  const candles = json && json.candles;
+  if (!Array.isArray(candles) || !candles.length) throw new Error("empty");
+  return candles.slice(-limit);
 }
 
 async function fromBinance(symbol, interval, limit) {
