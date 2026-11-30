@@ -103,16 +103,9 @@
 
       <!-- ============ ANALYZE ============ -->
       <section id="tab-analyze" class="tabview">
-        <div class="card regime-card hidden" id="regimeCard">
-          <div class="regime-head">
-            <h2>🌐 Market Regime</h2>
-            <button id="regimeRefresh" class="btn-ghost" title="Refresh market internals">↻</button>
-          </div>
-          <div id="regimeContent"></div>
-        </div>
-
         <div id="demoBanner" class="demo-banner hidden">
-          ⚠️ Showing <b>demo (simulated) data</b> — your browser could not reach a live price source right now.
+          ⚠️ Showing <b>demo (simulated) data</b> — your browser couldn't reach a live price source.
+          For reliable live data, add your <b>Backend API URL</b> under ☰ Account.
         </div>
 
         <div class="controls">
@@ -136,7 +129,15 @@
         </div>
         <div class="examples">
           Search any name or ticker — stocks, ETFs, funds, crypto, forex, commodities. Try
-          <code>TSM</code> <code>NVDA</code> <code>SCHD</code> <code>BTCUSDT</code> <code>ZECUSDT</code> <code>GC=F</code>.
+          <code>TSM</code> <code>NVDA</code> <code>AMLP</code> <code>BTCUSDT</code> <code>ZECUSDT</code> <code>XAUUSD=X</code>.
+        </div>
+
+        <div class="card regime-card hidden" id="regimeCard">
+          <div class="regime-head">
+            <h2>🌐 Market Regime</h2>
+            <button id="regimeRefresh" class="btn-ghost" title="Refresh market internals">↻</button>
+          </div>
+          <div id="regimeContent"></div>
         </div>
 
         <div id="status" class="status">Loading…</div>
