@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRobinhoodExecutor, buildOrder, LIVE_TRADING_ENV, LIVE_TRADING_PHRASE } from "../js/robinhood-exec.mjs";
+import { createPaperBroker } from "../js/paper-broker.mjs";
 import { paperPnlReport } from "../js/paper-report.mjs";
 import { runCycle } from "../js/live-loop.mjs";
 import * as guard from "../js/risk-guard.js";
@@ -206,7 +207,7 @@ test("the arming phrase alone does not call placeEquityOrder while live is off",
 });
 
 test("live path throws unless ALLOW_LIVE_TRADING=I_UNDERSTAND and never calls placeEquityOrder", async () => {
-  const phrases = [undefined, "", "true", "1", "yes", "i_understand", "I_UNDERSTAND_NOT"];
+  const phrases = [undefined, "", "true", "1", "yes", "i_understand", "I_UNDERSTAND_NOT", " I_UNDERSTAND", "I_UNDERSTAND "];
   for (const phrase of phrases) {
     await withLiveArm(phrase, async () => {
       const b = mockBroker();
@@ -238,6 +239,74 @@ test("armed live path does not also paper-fill", async () => {
     assert.equal(b.sent.length, 1);
     assert.equal(ex.paper.snapshot().fills.length, 0);
     assert.equal(ex.paper.snapshot().positions.length, 0);
+  });
+});
+
+test("truthy non-booleans stay on the paper broker even when the arming phrase is set", async () => {
+  await withLiveArm(LIVE_TRADING_PHRASE, async () => {
+    for (const live of ["true", "false", 1, "yes", "1"]) {
+      const b = mockBroker();
+      const ex = createRobinhoodExecutor({ placeEquityOrder: b.placeEquityOrder, accountNumber: "ACC", live });
+      const res = await ex.execute(enter({ approved: true }));
+      assert.equal(b.sent.length, 0, `live=${JSON.stringify(live)} called placeEquityOrder`);
+      assert.equal(res.paper, true);
+      assert.equal(res.dryRun, true);
+      assert.equal(ex.live, false);
+      assert.equal(ex.paper.snapshot().fills.length, 1);
+    }
+  });
+});
+
+test("an unmarked paper object cannot forward to the live hook", async () => {
+  await withLiveArm(LIVE_TRADING_PHRASE, async () => {
+    const b = mockBroker();
+    const wrapper = {
+      paper: true,
+      placeEquityOrder: async (o) => b.placeEquityOrder(o),
+    };
+    const ex = createRobinhoodExecutor({
+      placeEquityOrder: b.placeEquityOrder,
+      paper: wrapper,
+      accountNumber: "ACC",
+      live: "true",
+    });
+    const res = await ex.execute(enter({ approved: true }));
+    assert.equal(b.sent.length, 0);
+    assert.equal(res.paper, true);
+    assert.equal(ex.paper.snapshot().fills.length, 1);
+    assert.notEqual(ex.paper, wrapper);
+  });
+});
+
+test("a real paper broker passed in is used and the live hook is not", async () => {
+  const b = mockBroker();
+  const book = createPaperBroker({ startingCash: 50 });
+  const ex = createRobinhoodExecutor({ placeEquityOrder: b.placeEquityOrder, paper: book, accountNumber: "ACC" });
+  const res = await ex.execute(enter({ approved: true }));
+  assert.equal(b.sent.length, 0);
+  assert.equal(res.blocked, "insufficient-cash");
+  assert.equal(book.snapshot().cash, 50);
+  assert.equal(book.snapshot().fills.length, 0);
+});
+
+test("armed live path refuses a malformed order without calling placeEquityOrder", async () => {
+  await withLiveArm(LIVE_TRADING_PHRASE, async () => {
+    const b = mockBroker();
+    const ex = createRobinhoodExecutor({ placeEquityOrder: b.placeEquityOrder, accountNumber: "ACC", live: true });
+    const res = await ex.execute({ type: "ENTER", symbol: "AAA", side: "LONG", shares: "lots", entry: 100, approved: true });
+    assert.equal(b.sent.length, 0);
+    assert.equal(res.placed, false);
+    assert.equal(res.blocked, "bad-quantity");
+  });
+});
+
+test("a locked live attempt throws before a missing action can reach the broker", async () => {
+  await withLiveArm(undefined, async () => {
+    const b = mockBroker();
+    const ex = createRobinhoodExecutor({ placeEquityOrder: b.placeEquityOrder, accountNumber: "ACC", live: true });
+    await assert.rejects(() => ex.execute(null), (err) => err.code === "LIVE_TRADING_LOCKED");
+    assert.equal(b.sent.length, 0);
+    assert.equal(ex.paper.snapshot().fills.length, 0);
   });
 });
 

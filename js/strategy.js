@@ -16,6 +16,7 @@
 // dollar amount. Nothing here is discretionary.
 
 import * as ta from "./indicators.js";
+import { describeCandles } from "./candles.js";
 import { structure, detectPatterns } from "./patterns.js";
 import { swingStop } from "./trade-manager.js";
 
@@ -38,7 +39,14 @@ export const DEFAULTS = {
 // candles: [{time, open, high, low, close, volume}], equity: account $ available.
 export function evaluate(candles, equity, userOpts = {}) {
   const o = { ...DEFAULTS, ...userOpts };
-  if (!candles || candles.length < 60)
+  const data = describeCandles(candles);
+  if (!data.ok) return no(data.reason);
+  candles = data.candles;
+  const book = Number(equity);
+  if (!Number.isFinite(book) || book <= 0)
+    return no("Equity is missing or not a positive number.");
+  equity = book;
+  if (candles.length < 60)
     return no("Not enough history (need >= 60 bars).");
 
   const closes = candles.map((c) => c.close);

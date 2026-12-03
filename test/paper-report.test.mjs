@@ -76,6 +76,73 @@ test("shorts and sells with no position are warnings, not a fabricated book", ()
   assert.ok(report.warnings.some((w) => w.reason === "sell-without-position"));
 });
 
+test("partial fills and fees use the filled size and net the fee out of P&L", () => {
+  const report = paperPnlReport([
+    { kind: "PAPER_FILL", symbol: "AAA", side: "LONG", order_side: "buy", shares: 10,
+      filled_quantity: 4, price: 100, fee: 1, ts: "2026-01-01T15:00:00Z" },
+    { kind: "PAPER_FILL", symbol: "AAA", side: "LONG", order_side: "sell", shares: 4,
+      price: 110, fee: 1, ts: "2026-01-01T20:00:00Z" },
+  ]);
+  // Cost basis (400 + 1) / 4 = 100.25. Proceeds 440 - 1. P&L 38.
+  assert.equal(report.realizedPnl, 38);
+  assert.equal(report.fees, 2);
+  assert.equal(report.closedTrades[0].entry, 100.25);
+  assert.equal(report.closedTrades[0].fee, 1);
+  assert.equal(report.openPositions.length, 0);
+  assert.equal(report.byDay[0].day, "2026-01-01");
+  assert.equal(report.byDay[0].openShares, 0);
+  assert.equal(report.byDay[0].zeroPosition, false);
+});
+
+test("a flat gap day is a zero-position day and a stale mark does not invent P&L", () => {
+  const report = paperPnlReport([
+    { kind: "ENTER", symbol: "AAA", side: "LONG", shares: 10, entry: 100, dryRun: true, ts: "2026-01-01T15:00:00Z" },
+    { kind: "EXIT", symbol: "AAA", side: "LONG", shares: 10, price: 110, dryRun: true, ts: "2026-01-01T20:00:00Z" },
+    { kind: "ENTER", symbol: "BBB", side: "LONG", shares: 1, entry: 50, dryRun: true, ts: "2026-01-03T15:00:00Z" },
+  ], { marks: { AAA: 999, BBB: 60 }, through: "2026-01-04" });
+  assert.equal(report.realizedPnl, 100);
+  assert.equal(report.unrealizedPnl, 10);
+  assert.equal(report.totalPnl, 110);
+  const jan2 = report.byDay.find((d) => d.day === "2026-01-02");
+  assert.equal(jan2.realizedPnl, 0);
+  assert.equal(jan2.openShares, 0);
+  assert.equal(jan2.zeroPosition, true);
+  const jan4 = report.byDay.find((d) => d.day === "2026-01-04");
+  assert.equal(jan4.realizedPnl, 0);
+  assert.equal(jan4.openShares, 1);
+  assert.equal(jan4.zeroPosition, false);
+  assert.equal(report.openPositions.length, 1);
+  assert.equal(report.openPositions[0].symbol, "BBB");
+});
+
+test("PAPER_FILL rows are authoritative so a proposal is not counted twice", () => {
+  const report = paperPnlReport([
+    { kind: "ENTER", symbol: "AAA", side: "LONG", shares: 10, entry: 100, dryRun: true },
+    { kind: "PAPER_FILL", symbol: "AAA", side: "LONG", order_side: "buy", shares: 10, price: 100 },
+    { kind: "PAPER_FILL", symbol: "AAA", side: "LONG", order_side: "sell", shares: 10, price: 110 },
+  ]);
+  assert.equal(report.bookSource, "fills");
+  assert.equal(report.realizedPnl, 100);
+  assert.equal(report.openPositions.length, 0);
+  assert.equal(report.counted, 2);
+});
+
+test("malformed records and zero fills fail cleanly", () => {
+  const report = paperPnlReport([
+    { malformed: "{" },
+    null,
+    "nope",
+    { kind: "PAPER_FILL", symbol: "AAA", order_side: "buy", shares: 5, filled_quantity: 0, price: 10 },
+    { kind: "PAPER_FILL", symbol: "BBB", order_side: "buy", shares: 1, price: 10, fee: -1 },
+  ]);
+  assert.equal(report.realizedPnl, 0);
+  assert.equal(report.openPositions.length, 0);
+  assert.equal(report.counted, 0);
+  assert.ok(report.warnings.some((w) => w.reason === "malformed-record"));
+  assert.ok(report.warnings.some((w) => w.reason === "zero-fill"));
+  assert.ok(report.warnings.some((w) => w.reason === "bad-fee"));
+});
+
 test("formatPaperPnlReport is a stable text rendering of the log", () => {
   const report = paperPnlReport([
     { kind: "ENTER", symbol: "AAA", side: "LONG", shares: 10, entry: 100, dryRun: true },
