@@ -63,6 +63,11 @@ export function rollDay(state, equity, day = today()) {
 //   heldValue  — $ already held in this same name (for a top-up; usually 0)
 export function canTrade(state, cfg, equity, candidate = {}) {
   // ---- Account-wide HARD halts (stop everything) -------------------------
+  if (!Number.isFinite(equity))
+    return no("Equity is missing or not a finite number. Trading disabled.", true);
+  if (equity <= 0)
+    return no(`Equity $${equity.toFixed(0)} is not positive. Trading disabled.`, true);
+
   if (state.killSwitch)
     return no(`KILL SWITCH engaged${state.haltedReason ? `: ${state.haltedReason}` : ""}. Clear it manually to resume.`, true);
 
@@ -90,9 +95,15 @@ export function canTrade(state, cfg, equity, candidate = {}) {
   if (candidate.symbol && state.openPositions.some((p) => p.symbol === candidate.symbol))
     return no(`Already hold ${candidate.symbol} — no pyramiding.`, false);
 
-  if (candidate.notional != null) {
-    const held = candidate.heldValue || 0;
-    const nameTotal = candidate.notional + held;
+  if (candidate.notional != null && candidate.notional !== "") {
+    const notional = Number(candidate.notional);
+    if (!Number.isFinite(notional) || notional < 0)
+      return no(`${candidate.symbol || "Position"} size is missing or not a finite number.`, false);
+    const heldRaw = Number(candidate.heldValue ?? 0);
+    const held = Number.isFinite(heldRaw) ? heldRaw : NaN;
+    if (!Number.isFinite(held) || held < 0)
+      return no(`${candidate.symbol || "Position"} held value is missing or not a finite number.`, false);
+    const nameTotal = notional + held;
     // 15%-per-name house rule (counts anything already held in the name).
     if (nameTotal > cfg.maxPositionPct * equity)
       return no(`${candidate.symbol || "Position"} would be $${nameTotal.toFixed(0)} = ` +
@@ -103,11 +114,14 @@ export function canTrade(state, cfg, equity, candidate = {}) {
       return no(`${candidate.symbol || "Position"} $${nameTotal.toFixed(0)} exceeds ${Math.round(cfg.maxNotionalPct * 100)}% of the $${equity.toFixed(0)} book.`, false);
 
     // 30% cash floor: a buy may not drag spendable cash below the floor.
-    if (candidate.cash != null) {
-      const cashAfter = candidate.cash - candidate.notional;
+    if (candidate.cash != null && candidate.cash !== "") {
+      const cash = Number(candidate.cash);
+      if (!Number.isFinite(cash))
+        return no("Cash is missing or not a finite number.", false);
+      const cashAfter = cash - notional;
       const floor = cfg.minCashPct * equity;
       if (cashAfter < floor - 1e-6)
-        return no(`Buying $${candidate.notional.toFixed(0)} would leave $${cashAfter.toFixed(0)} cash, ` +
+        return no(`Buying $${notional.toFixed(0)} would leave $${cashAfter.toFixed(0)} cash, ` +
           `under the ${Math.round(cfg.minCashPct * 100)}% floor ($${floor.toFixed(0)}). Trade blocked.`, false);
     }
   }

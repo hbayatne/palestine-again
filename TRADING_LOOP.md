@@ -4,14 +4,24 @@ How the breakout / structure strategy runs against a **real Robinhood account**.
 
 ## Live orders are locked
 
-`js/robinhood-exec.mjs` throws on the live order path unless the process
-environment is exactly `ALLOW_LIVE_TRADING=I_UNDERSTAND`. The default executor
-fills an in-memory paper broker and does not call `placeEquityOrder`. The
-arming phrase does nothing while `live` is false, and the loop's dry-run and
-human-approval gates still apply after it is set. This repository does not
-ship credentials or a broker connection. Do not set the variable until a
-forward-tested paper track record exists. Paper P&L for that record is
-`paperPnlReport` in `js/paper-report.mjs`, computed from the decision log.
+`js/robinhood-exec.mjs` throws on the live order path unless `live` is the
+boolean `true` and the process environment is exactly
+`ALLOW_LIVE_TRADING=I_UNDERSTAND`. Any other `live` value, including the string
+`"true"`, fills an in-memory paper broker and does not call `placeEquityOrder`.
+The arming phrase does nothing on that paper path. This repository does not
+ship credentials or a broker connection.
+
+Run the rehearsal from the repo root. These commands cannot place a live order:
+
+```bash
+npm run paper
+npm run paper:report -- trade-decisions.paper.jsonl
+node js/run-paper.mjs report trade-decisions.paper.jsonl --marks AAA=110 --through 2026-01-05
+```
+
+`--live` exits with status 2. The report is average-cost P&L from the decision
+log (`js/paper-report.mjs`): partial fills, fees, and zero-position days. Do not
+set the arming variable until a forward-tested paper track record exists.
 
 ## Where it runs (important)
 

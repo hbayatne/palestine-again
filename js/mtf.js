@@ -7,13 +7,16 @@
 // matter how clean the intraday pattern looks.
 
 import * as ta from "./indicators.js";
+import { describeCandles } from "./candles.js";
 import { structure } from "./patterns.js";
 import { evaluate } from "./strategy.js";
 
 // Robust higher-timeframe trend read: combine market structure (HH/HL vs LH/LL)
 // with the SMA50/SMA200 regime and price location. Returns "up" | "down" | "range".
 export function htfTrend(candles) {
-  if (!candles || candles.length < 60) return "range";
+  const data = describeCandles(candles);
+  if (!data.ok || data.candles.length < 60) return "range";
+  candles = data.candles;
   const closes = candles.map((c) => c.close);
   const price = ta.last(closes);
   const s50 = ta.last(ta.sma(closes, 50));
@@ -37,7 +40,18 @@ export function htfTrend(candles) {
 // tf = { entry, daily, weekly } — three candle arrays (weekly optional).
 // requireWeekly: if true, weekly must also agree (fewer, stronger trades).
 export function evaluateMTF(tf, equity, userOpts = {}) {
-  const { entry, daily, weekly } = tf;
+  if (!tf || typeof tf !== "object")
+    return { action: "NO_TRADE", reason: "Market data is missing." };
+  const entryBook = describeCandles(tf.entry);
+  if (!entryBook.ok) return { action: "NO_TRADE", reason: `Entry timeframe: ${entryBook.reason}` };
+  const dailyBook = optionalBook(tf.daily);
+  if (!dailyBook.ok) return { action: "NO_TRADE", reason: `Daily timeframe: ${dailyBook.reason}` };
+  const weeklyBook = optionalBook(tf.weekly);
+  if (!weeklyBook.ok) return { action: "NO_TRADE", reason: `Weekly timeframe: ${weeklyBook.reason}` };
+
+  const entry = entryBook.candles;
+  const daily = dailyBook.candles;
+  const weekly = weeklyBook.candles;
   const requireWeekly = userOpts.requireWeekly ?? false;
 
   const sig = evaluate(entry, equity, userOpts);
@@ -77,4 +91,12 @@ export function evaluateMTF(tf, equity, userOpts = {}) {
       ? `  [HTF aligned: ${agree.join(" + ")} ${wantTrend}]`
       : "  [HTF: daily neutral base]"),
   };
+}
+
+// Daily and weekly are optional. Null or an empty array means "not supplied".
+// A non-empty series that isn't valid OHLCV fails the whole signal.
+function optionalBook(input) {
+  if (input == null) return { ok: true, candles: null };
+  if (Array.isArray(input) && input.length === 0) return { ok: true, candles: null };
+  return describeCandles(input);
 }

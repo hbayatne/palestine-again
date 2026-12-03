@@ -72,6 +72,33 @@ python3 -m http.server 8000
 
 Or just open `index.html` directly in a modern browser (Chrome/Firefox/Safari).
 
+## Paper trading bot (no live orders)
+
+The breakout engine under `js/` can rehearse trades on an in-memory paper book.
+It does not submit broker orders. Live order entry stays off unless some other
+program passes the boolean `live: true` **and** the process environment is
+exactly `ALLOW_LIVE_TRADING=I_UNDERSTAND`. This CLI never does that. A string
+such as `"true"`, a custom object standing in for the paper broker, or the
+arming phrase by itself cannot reach an order hook from these commands.
+
+```bash
+npm test          # unit tests, no broker and no credentials
+npm run lint      # node --check on every JS file
+
+npm run paper     # one dry-run cycle, writes trade-decisions.paper.jsonl
+npm run paper:report -- trade-decisions.paper.jsonl
+
+# Mark whatever is still open, and include flat days through a date.
+node js/run-paper.mjs report trade-decisions.paper.jsonl --marks AAA=110 --through 2026-01-05
+```
+
+`--live` and `--execute` exit immediately and place nothing. The decision log is
+append-only JSONL. `paperPnlReport` replays it with average-cost accounting:
+partial fills use `filled_quantity`, fees go into cost basis, and a day with no
+shares and no trades is a zero-position day at $0. See `SAFETY.md` for the rails
+and `TRADING_LOOP.md` for the cycle. The log path matches `trade-decisions.*`
+in `.gitignore`, so a local rehearsal is not committed.
+
 > **Note on data:** Live prices come from `api.binance.com` and fundamentals from
 > `api.coingecko.com`, called directly from your browser. Both support CORS, so
 > they work from a normal browser. If a network/firewall blocks them, the app

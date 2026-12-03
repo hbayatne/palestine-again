@@ -111,6 +111,18 @@ test("kill switch blocks everything until cleared", () => {
   assert.equal(guard.canTrade(s, cfg, 1000, { symbol: "A" }).ok, true);
 });
 
+test("missing equity and a non-finite size fail closed", () => {
+  const s = guard.newState(1000);
+  const equity = guard.canTrade(s, cfg, NaN, { symbol: "AAA" });
+  assert.equal(equity.ok, false);
+  assert.equal(equity.hard, true);
+  const size = guard.canTrade(s, cfg, 1000, { symbol: "AAA", notional: "nope" });
+  assert.equal(size.ok, false);
+  assert.equal(size.hard, false);
+  const cash = guard.canTrade(s, cfg, 1000, { symbol: "AAA", notional: 100, cash: "x" });
+  assert.equal(cash.ok, false);
+});
+
 test("rollDay resets daily counters but keeps positions and peak", () => {
   let s = guard.newState(1000, "2026-01-01");
   s.tradesToday = 4; s.realizedPnLToday = -20; s.peakEquity = 1100;

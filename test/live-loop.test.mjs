@@ -148,6 +148,95 @@ test("every decision is written to the append-only audit log", async () => {
   assert.equal(enter.dryRun, false);
 });
 
+test("a string dryRun of \"false\" does not turn the paper lock off", async () => {
+  const { deps, calls } = baseDeps({ approve: async () => true });
+  const res = await runCycle(deps, ["AAA"], guard.newState(10000), { ...cfg, dryRun: "false" },
+    { mode: "execute", dryRun: "false", evaluate: buySignal() });
+  assert.equal(res.dryRun, true);
+  assert.equal(calls.length, 0);
+});
+
+test("a thrown candle fetch does not execute and does not reject the cycle", async () => {
+  const { deps, calls } = baseDeps({
+    approve: async () => true,
+    fetchCandles: async () => { throw new Error("upstream timeout"); },
+  });
+  const res = await runCycle(deps, ["AAA"], guard.newState(10000), cfg,
+    { mode: "execute", dryRun: false, evaluate: buySignal() });
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 0);
+  const err = deps.decisionLog.readAll().find((r) => r.kind === "DATA_ERROR");
+  assert.ok(err);
+  assert.match(err.reason, /upstream timeout/);
+});
+
+test("malformed candles are skipped and a later symbol can still trade", async () => {
+  const { deps, calls } = baseDeps({
+    approve: async () => true,
+    fetchCandles: async (symbol) => {
+      if (symbol === "BAD") throw new Error("404 no candles");
+      if (symbol === "WEIRD") return { error: "not candles" };
+      if (symbol === "GAP") return [{ open: 1, high: 1, low: 1, close: null, volume: 1 }];
+      return [candle()];
+    },
+  });
+  const res = await runCycle(deps, ["BAD", "WEIRD", "GAP", "AAA"], guard.newState(10000), cfg,
+    { mode: "execute", dryRun: false, evaluate: buySignal() });
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].symbol, "AAA");
+  const errors = deps.decisionLog.readAll().filter((r) => r.kind === "DATA_ERROR");
+  assert.equal(errors.length, 3);
+});
+
+test("a missing equity read does not place an order", async () => {
+  const { deps, calls } = baseDeps({
+    approve: async () => true,
+    getEquity: async () => { throw new Error("portfolio unavailable"); },
+  });
+  const res = await runCycle(deps, ["AAA"], guard.newState(10000), cfg,
+    { mode: "execute", dryRun: false, evaluate: buySignal() });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, "equity-unavailable");
+  assert.equal(calls.length, 0);
+});
+
+test("non-finite equity is a clean failure", async () => {
+  const { deps, calls } = baseDeps({ getEquity: async () => "nope" });
+  const res = await runCycle(deps, ["AAA"], guard.newState(10000), cfg, { evaluate: buySignal() });
+  assert.equal(res.ok, false);
+  assert.equal(calls.length, 0);
+});
+
+test("bad bars on an open position do not invent an exit", async () => {
+  const state = guard.newState(10000);
+  guard.recordEntry(state, { symbol: "AAA", side: "LONG", shares: 10, entry: 100, stop: 98, target: 120 });
+  const { deps, calls } = baseDeps({
+    fetchCandles: async () => [null, { close: "n/a" }],
+  });
+  const res = await runCycle(deps, [], state, cfg, { mode: "execute", dryRun: false });
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 0);
+  assert.equal(state.openPositions.length, 1);
+  assert.ok(deps.decisionLog.readAll().some((r) => r.kind === "DATA_ERROR"));
+});
+
+test("an execute() throw does not record the position as open", async () => {
+  const { deps } = baseDeps({
+    approve: async () => true,
+    execute: async () => { throw new Error("socket down"); },
+  });
+  const state = guard.newState(10000);
+  const res = await runCycle(deps, ["AAA"], state, cfg,
+    { mode: "execute", dryRun: false, evaluate: buySignal() });
+  assert.equal(res.ok, true);
+  assert.equal(state.openPositions.length, 0);
+  const rows = deps.decisionLog.readAll();
+  assert.ok(rows.some((r) => r.kind === "EXEC_ERROR"));
+  const enter = rows.find((r) => r.kind === "ENTER");
+  assert.equal(enter.placed, false);
+});
+
 test("daily -3% loss halts the scan before any buy (hard stop)", async () => {
   const state = guard.newState(10000);
   const { deps, calls } = baseDeps({
