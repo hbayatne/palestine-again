@@ -21,11 +21,14 @@ export const TIERS = {
     screener: false,
     paperTrading: false,
     doctor: false,
+    whaleHistory: false,
+    whaleConfluence: false,
     perks: [
       "Buy / Sell / Hold signal",
       "3 core indicators",
       "Daily timeframe",
       "Any asset (stocks, crypto, forex)",
+      "Whale activity score (current reading)",
     ],
     locked: [
       "Confidence score",
@@ -33,6 +36,7 @@ export const TIERS = {
       "Full indicator suite",
       "Fundamentals",
       "Screener & paper trading",
+      "Whale history chart & confluence input",
     ],
   },
   lite: {
@@ -52,6 +56,8 @@ export const TIERS = {
     screener: true,
     paperTrading: false,
     doctor: false,
+    whaleHistory: false,
+    whaleConfluence: false,
     perks: [
       "Everything in Free, plus:",
       "6 indicators",
@@ -62,7 +68,12 @@ export const TIERS = {
       "Fear & Greed + Accumulation Radar",
       "Edge analytics (historical hit-rate & expectancy)",
     ],
-    locked: ["Fundamentals analysis", "Plain-English summary", "Paper-trading simulator"],
+    locked: [
+      "Fundamentals analysis",
+      "Plain-English summary",
+      "Paper-trading simulator",
+      "Whale history chart & confluence input",
+    ],
   },
   pro: {
     id: "pro",
@@ -81,6 +92,8 @@ export const TIERS = {
     screener: true,
     paperTrading: true,
     doctor: true,
+    whaleHistory: true,
+    whaleConfluence: true,
     perks: [
       "Everything in Lite, plus:",
       "Full 7-indicator suite + ADX trend gate",
@@ -88,6 +101,8 @@ export const TIERS = {
       "Plain-English signal summary",
       "All timeframes incl. 15-minute",
       "Paper-trading portfolio simulator",
+      "Whale activity history chart",
+      "Whale score as an extra confluence input",
     ],
     locked: [],
   },

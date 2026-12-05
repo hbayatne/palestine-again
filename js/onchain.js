@@ -3,10 +3,10 @@
 // data, not a price/volume proxy: how many people are actually using the
 // network, how much value is moving, and how much mining power is committed.
 //
-// Coverage is Bitcoin only — blockchain.info's charts are BTC-specific, and no
-// comparable multi-coin on-chain feed is available keyless from the browser.
-// Broader coverage (ETH, exchange netflows, whale wallets, SOPR/MVRV) needs a
-// paid provider (Glassnode/CryptoQuant) behind the backend.
+// Coverage of this card is Bitcoin only — these blockchain.info charts are
+// BTC-specific. Exchange flows for BTC and ETH live in the Whale Activity
+// panel (CoinMetrics Community). USD-banded whale counts, SOPR and MVRV still
+// need a paid provider; this card does not invent them.
 
 const BASE = "https://api.blockchain.info/charts";
 const METRICS = {
