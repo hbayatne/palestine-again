@@ -28,6 +28,14 @@ weighted score — always showing *why*, never a black box.
 - **Portfolio Doctor** — paste your real holdings or upload a broker CSV; it
   analyzes every position at live prices and returns Keep / Trim / Add calls,
   a diversification & concentration read, and quality "ideas to add".
+- **Whale activity (BTC & ETH)** — the SignalDesk Whale Activity Score, a
+  transparent 0–1 proxy from free CoinMetrics Community series (exchange flow,
+  spot volume, active addresses, transfer count) plus, for Bitcoin, average
+  on-chain settlement size from blockchain.com. Each input is a trailing 3-year
+  percentile; weights are shown in the panel. It is not Benjamin Cowen's
+  proprietary score. The current reading is on every tier. The history chart
+  and the extra confluence input are Pro. USD-banded whale counts are not
+  available keyless, and the panel says so.
 - **Stock Ranker** — a ranked quality board across ~145 large/mid caps, scored
   on Profit, Moat, Survival, Stability and Value into an overall grade, with a
   price sparkline plus — unlike other screeners — our live technical Signal and

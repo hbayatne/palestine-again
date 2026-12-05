@@ -784,15 +784,17 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
 #tab-analyze #plainEnglishCard { order: 3; }
 #tab-analyze #mainChartCard { order: 4; }
 #tab-analyze #divCard { order: 5; }
-#tab-analyze #edgeCard { order: 6; grid-column: 1 / -1; }  /* full width — no lone gap */
-#tab-analyze #fgCard { order: 7; }
-#tab-analyze #accumCard { order: 8; }
-#tab-analyze #onchainCard { order: 9; }
-#tab-analyze #snapshotCard { order: 10; }
-#tab-analyze #fundamentals { order: 11; }
-#tab-analyze #congressCard { order: 12; }
-#tab-analyze #breakdownCard { order: 13; }
-#tab-analyze #valueCard { order: 14; }
+#tab-analyze #confluenceCard { order: 6; grid-column: 1 / -1; }
+#tab-analyze #edgeCard { order: 7; grid-column: 1 / -1; }  /* full width — no lone gap */
+#tab-analyze #fgCard { order: 8; }
+#tab-analyze #accumCard { order: 9; }
+#tab-analyze #whaleCard { order: 10; grid-column: 1 / -1; }
+#tab-analyze #onchainCard { order: 11; }
+#tab-analyze #snapshotCard { order: 12; }
+#tab-analyze #fundamentals { order: 13; }
+#tab-analyze #congressCard { order: 14; }
+#tab-analyze #breakdownCard { order: 15; }
+#tab-analyze #valueCard { order: 16; }
 
 /* ===== Market Regime engine ===== */
 .regime-card { margin-bottom: 4px; }
@@ -824,6 +826,79 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
 .congress-tally .buy { color: var(--buy); font-weight: 600; }
 .congress-tally .sell { color: var(--sell); font-weight: 600; }
 #congressContent .pf-table td { vertical-align: middle; }
+
+/* ===== Whale activity + confluence ===== */
+.whale-top { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }
+.whale-dial { flex: none; min-width: 104px; text-align: center; font-size: 34px; font-weight: 800; line-height: 1;
+  padding: 12px 10px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--border); color: var(--muted); }
+.whale-dial span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 4px; }
+.whale-dial.quiet { color: var(--muted); }
+.whale-dial.warm { color: var(--hold); }
+.whale-dial.hot { color: #ff8a4c; }
+.whale-meta { flex: 1; min-width: 0; }
+.whale-name { font-size: 13px; color: var(--muted); letter-spacing: 0.01em; }
+.whale-band { font-size: 20px; font-weight: 800; margin-top: 2px; }
+.whale-band.quiet { color: var(--muted); }
+.whale-band.warm { color: var(--hold); }
+.whale-band.hot { color: #ff8a4c; }
+.whale-sub, .whale-about, .whale-honest, .whale-confluence-note, .cf-lead, .cf-foot, .cf-detail { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.whale-gauge { position: relative; height: 10px; border-radius: 6px; margin: 8px 0 4px; background: var(--panel2); overflow: hidden; }
+.whale-zone { position: absolute; top: 0; bottom: 0; }
+.whale-zone.warm { left: 60%; width: 30%; background: rgba(209,183,58,0.28); }
+.whale-zone.hot { left: 90%; width: 10%; background: rgba(255,138,76,0.45); }
+.whale-now { position: absolute; top: -2px; width: 3px; height: 14px; background: #fff; border-radius: 2px; transform: translateX(-50%); }
+.whale-scale { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 10px; }
+.whale-flag { font-size: 13px; line-height: 1.5; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--panel2); }
+.whale-flag.high { border-color: rgba(209,183,58,0.55); }
+.whale-callout { font-size: 13px; line-height: 1.5; border-radius: 10px; padding: 10px 12px; margin: 8px 0;
+  background: rgba(138,148,166,0.08); border: 1px solid var(--border); }
+.whale-callout.hot { background: rgba(255,138,76,0.1); border-color: rgba(255,138,76,0.45); }
+.whale-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.whale-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.whale-table td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.whale-in { font-weight: 700; }
+.whale-about { margin-top: 2px; }
+.whale-of { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.whale-omitted { margin: 6px 0 10px; padding-left: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.whale-formula { margin: 8px 0 12px; font-size: 13px; line-height: 1.55; }
+.whale-formula summary { cursor: pointer; font-weight: 700; }
+.whale-formula p { color: var(--muted); }
+.whale-weights { margin: 6px 0; padding-left: 18px; }
+.whale-weights li { margin: 6px 0; }
+.whale-src { display: block; font-size: 11.5px; color: var(--muted); }
+.whale-chart { width: 100%; height: 180px; display: block; }
+.whale-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.whale-swatch { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
+.whale-swatch.warm { background: rgba(209,183,58,0.85); }
+.whale-swatch.hot { background: rgba(255,138,76,0.9); }
+.whale-stale { font-size: 12.5px; line-height: 1.5; color: var(--hold); border: 1px solid rgba(209,183,58,0.45);
+  background: rgba(209,183,58,0.08); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
+.rg-whale { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rg-whale-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.rg-whale-v { font-size: 16px; font-weight: 700; margin: 4px 0; }
+.rg-whale-score { font-size: 22px; font-weight: 800; margin-right: 6px; }
+.rg-whale-score.quiet { color: var(--muted); }
+.rg-whale-score.warm { color: var(--hold); }
+.rg-whale-score.hot { color: #ff8a4c; }
+.rg-whale-sub, .rg-whale-bad p { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.cf-head { margin-bottom: 8px; }
+.cf-badge { display: inline-block; font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); }
+.cf-badge.on { color: var(--buy); border-color: rgba(22,199,132,0.5); }
+.cf-badge.off { color: var(--sell); border-color: rgba(226,55,68,0.45); }
+.cf-badge.pending { color: var(--hold); }
+.cf-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); }
+.cf-mark { flex: none; width: 64px; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 4px 0; border-radius: 6px; background: var(--panel2); border: 1px solid var(--border); color: var(--muted); }
+.cf-row.yes .cf-mark { color: var(--buy); border-color: rgba(22,199,132,0.45); }
+.cf-row.no .cf-mark { color: var(--sell); border-color: rgba(226,55,68,0.4); }
+.cf-name { font-weight: 700; font-size: 13.5px; }
+.cf-extra { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
+  border: 1px solid rgba(76,154,255,0.45); border-radius: 6px; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
+.cf-levels { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; }
+.cf-levels .yes::marker { color: var(--buy); }
+.cf-levels .no::marker { color: var(--sell); }
+.cf-row.extra { background: rgba(76,154,255,0.04); margin: 8px -8px 0; padding: 8px; border-radius: 8px; border-top: none; }
+#whaleRefresh { padding: 4px 10px; font-size: 14px; }
 
 </style>
 </head>
@@ -930,6 +1005,7 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
             <button id="regimeRefresh" class="btn-ghost" title="Refresh market internals">↻</button>
           </div>
           <div id="regimeContent"></div>
+          <div id="regimeWhale"></div>
         </div>
 
         <div id="demoBanner" class="demo-banner hidden">
@@ -999,6 +1075,11 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
               <p id="plainEnglish" class="plain-english"></p>
             </div>
 
+            <div class="card hidden" id="confluenceCard">
+              <h2>⊕ Confluence</h2>
+              <div id="confluenceContent"></div>
+            </div>
+
             <div class="card hidden" id="edgeCard">
               <h2>🎯 Edge analytics <span id="edgeRegime" class="edge-regime"></span></h2>
               <div id="edgeContent"></div>
@@ -1024,6 +1105,14 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
             <div class="card hidden" id="accumCard">
               <h2>🐋 Accumulation Radar</h2>
               <div id="accumContent"></div>
+            </div>
+
+            <div class="card hidden" id="whaleCard">
+              <div class="regime-head">
+                <h2>🐳 Whale activity</h2>
+                <button id="whaleRefresh" class="btn-ghost" title="Refresh whale activity">↻</button>
+              </div>
+              <div id="whaleContent"></div>
             </div>
 
             <div class="card hidden" id="onchainCard">
@@ -1283,6 +1372,10 @@ BTC-USD 0.5
     </div>
   </div>
 
+  <script type="module">
+    import * as whale from "./js/whale.js";
+    window.__whale = whale;
+  </script>
   <script>
 // indicators.js
 // Pure technical-analysis math. Every function takes plain number arrays and
@@ -1529,11 +1622,14 @@ const TIERS = {
     screener: false,
     paperTrading: false,
     doctor: false,
+    whaleHistory: false,
+    whaleConfluence: false,
     perks: [
       "Buy / Sell / Hold signal",
       "3 core indicators",
       "Daily timeframe",
       "Any asset (stocks, crypto, forex)",
+      "Whale activity score (current reading)",
     ],
     locked: [
       "Confidence score",
@@ -1541,6 +1637,7 @@ const TIERS = {
       "Full indicator suite",
       "Fundamentals",
       "Screener & paper trading",
+      "Whale history chart & confluence input",
     ],
   },
   lite: {
@@ -1560,6 +1657,8 @@ const TIERS = {
     screener: true,
     paperTrading: false,
     doctor: false,
+    whaleHistory: false,
+    whaleConfluence: false,
     perks: [
       "Everything in Free, plus:",
       "6 indicators",
@@ -1570,7 +1669,12 @@ const TIERS = {
       "Fear & Greed + Accumulation Radar",
       "Edge analytics (historical hit-rate & expectancy)",
     ],
-    locked: ["Fundamentals analysis", "Plain-English summary", "Paper-trading simulator"],
+    locked: [
+      "Fundamentals analysis",
+      "Plain-English summary",
+      "Paper-trading simulator",
+      "Whale history chart & confluence input",
+    ],
   },
   pro: {
     id: "pro",
@@ -1589,6 +1693,8 @@ const TIERS = {
     screener: true,
     paperTrading: true,
     doctor: true,
+    whaleHistory: true,
+    whaleConfluence: true,
     perks: [
       "Everything in Lite, plus:",
       "Full 7-indicator suite + ADX trend gate",
@@ -1596,6 +1702,8 @@ const TIERS = {
       "Plain-English signal summary",
       "All timeframes incl. 15-minute",
       "Paper-trading portfolio simulator",
+      "Whale activity history chart",
+      "Whale score as an extra confluence input",
     ],
     locked: [],
   },
@@ -3750,10 +3858,10 @@ function computeMarketRegime(data) {
 // data, not a price/volume proxy: how many people are actually using the
 // network, how much value is moving, and how much mining power is committed.
 //
-// Coverage is Bitcoin only — blockchain.info's charts are BTC-specific, and no
-// comparable multi-coin on-chain feed is available keyless from the browser.
-// Broader coverage (ETH, exchange netflows, whale wallets, SOPR/MVRV) needs a
-// paid provider (Glassnode/CryptoQuant) behind the backend.
+// Coverage of this card is Bitcoin only — these blockchain.info charts are
+// BTC-specific. Exchange flows for BTC and ETH live in the Whale Activity
+// panel (CoinMetrics Community). USD-banded whale counts, SOPR and MVRV still
+// need a paid provider; this card does not invent them.
 
 const BASE = "https://api.blockchain.info/charts";
 const METRICS = {
@@ -4481,7 +4589,7 @@ const TF_LABELS = { "15m": "15 min", "1h": "1 hour", "4h": "4 hour", "1d": "Dail
 const EDGE_HORIZON = { "15m": 16, "1h": 12, "4h": 10, "1d": 10, "1w": 4, "1M": 3 };
 
 const $ = (id) => document.getElementById(id);
-const state = { candles: [], result: null, fundamentals: null };
+const state = { candles: [], result: null, fundamentals: null, fear: null, divergence: null, whale: null };
 
 // DEV MODE: while building, everyone gets full access and login is optional.
 // The tier machinery stays intact — flip this to false to enforce real tiers.
@@ -4549,6 +4657,9 @@ async function run() {
     }
   }
 
+  state.fear = null;
+  state.divergence = null;
+  state.whale = null;
   const result = analyze(candles, { voters: tier.voters === "all" ? undefined : tier.voters });
   if (fundScore) result.blendedScore = combine(result.score, fundScore.score, 0.7);
   result.fundScore = fundScore;
@@ -4569,6 +4680,9 @@ async function run() {
 
   // On-chain analytics (Bitcoin) — loads async, non-blocking.
   loadOnChain(symbol, tier);
+
+  // Whale activity (BTC and ETH) — current reading on every tier; history is Pro.
+  loadWhale(symbol, tier);
 
   // Congressional trades (stocks/ETFs, via the backend if configured).
   loadCongress(symbol, tier);
@@ -4670,6 +4784,8 @@ async function loadSentiment(symbol, tier, result) {
     fgCard.classList.add("hidden");
     accumCard.classList.add("hidden");
     callout.classList.add("hidden");
+    state.fear = { state: "hidden" };
+    paintConfluence();
     return;
   }
   const myReq = ++sentimentReqId;
@@ -4696,15 +4812,148 @@ async function loadSentiment(symbol, tier, result) {
 
   // --- Fear & Greed (market-wide) ---
   fgCard.classList.remove("hidden");
+  state.fear = { state: "loading" };
+  paintConfluence();
   $("fgContent").innerHTML = `<p class="status loading">Loading market sentiment…</p>`;
   try {
     const fg = await fetchFearGreed(31);
     if (myReq !== sentimentReqId) return;
+    state.fear = { state: "ok", value: fg.value, label: fg.label };
     renderFearGreed(fg);
+    paintConfluence();
   } catch (err) {
     if (myReq !== sentimentReqId) return;
+    state.fear = { state: "error", message: err.message || "request failed" };
     $("fgContent").innerHTML = `<p class="val-empty-note">Sentiment index unavailable right now (${esc(err.message)}).</p>`;
+    paintConfluence();
   }
+}
+
+
+function whaleApi() { return window.__whale || null; }
+function whaleAssetId(symbol) {
+  const api = whaleApi();
+  return api ? api.whaleAssetId(symbol) : null;
+}
+function loadWhaleModel(asset, opts) {
+  const api = whaleApi();
+  if (!api) return Promise.resolve({ available: false, asset, error: "Whale module failed to load (js/whale.js). No score is shown." });
+  return api.loadWhaleModel(asset, opts);
+}
+function renderWhalePanel(model, opts) {
+  const api = whaleApi();
+  if (!api) return '<p class="val-empty-note">Whale module failed to load (js/whale.js). No score is shown.</p>';
+  return api.renderWhalePanel(model, opts);
+}
+function renderRegimeWhale(model) {
+  const api = whaleApi();
+  if (!api) return '<div class="rg-whale rg-whale-bad"><p>Whale module failed to load. No number is shown.</p></div>';
+  return api.renderRegimeWhale(model);
+}
+function renderConfluencePanel(hadi, read) {
+  const api = whaleApi();
+  if (!api) return '<p class="val-empty-note">Whale module failed to load (js/whale.js). No score is shown.</p>';
+  return api.renderConfluencePanel(hadi, read);
+}
+function drawWhaleChart(canvas, history) {
+  const api = whaleApi();
+  if (api) api.drawWhaleChart(canvas, history);
+}
+function evaluateHadiBuy(input) {
+  const api = whaleApi();
+  if (!api) return { status: "incomplete", fired: false, bullishDivergence: false, oversold: false, rsi: null, elevatedFear: false, fearState: "error", fearMessage: "module missing", divState: "unavailable", divReason: "Whale module failed to load.", primary: null, levels: [], levelsAllBuy: false };
+  return api.evaluateHadiBuy(input);
+}
+function whaleConfluenceRead(model) {
+  const api = whaleApi();
+  if (!api) return { state: "unavailable", supportive: false, label: "Unavailable", detail: "Whale module failed to load. No score is shown." };
+  return api.whaleConfluenceRead(model);
+}
+
+// ---------------- Whale activity (BTC & ETH) ----------------
+let whaleReqId = 0;
+async function loadWhale(symbol, tier, force = false) {
+  const card = $("whaleCard");
+  if (!card) return;
+  const asset = whaleAssetId(symbol);
+  const myReq = ++whaleReqId;
+  if (!asset) {
+    card.classList.add("hidden");
+    state.whale = null;
+    paintConfluence();
+    return;
+  }
+  card.classList.remove("hidden");
+  state.whale = { state: "loading", asset };
+  paintConfluence();
+  $("whaleContent").innerHTML = `<p class="status loading">Loading ${asset === "eth" ? "Ethereum" : "Bitcoin"} whale activity…</p>`;
+  let model;
+  try {
+    model = await loadWhaleModel(asset, { force });
+  } catch (err) {
+    model = { available: false, asset, error: (err && err.message) || "Whale activity failed." };
+  }
+  if (myReq !== whaleReqId) return;
+  state.whale = model;
+  paintWhale(model, tier);
+  paintConfluence();
+}
+
+function paintWhale(model, tier) {
+  const host = $("whaleContent");
+  if (!host) return;
+  const showHistory = !!(tier && tier.whaleHistory);
+  host.innerHTML = renderWhalePanel(model, { showHistory });
+  if (showHistory && model && model.available && model.history && model.history.length > 1) {
+    const draw = (attempt = 0) => {
+      const cv = $("whaleChart");
+      if (!cv) return;
+      if (!cv.clientWidth && attempt < 8) {
+        requestAnimationFrame(() => draw(attempt + 1));
+        return;
+      }
+      drawWhaleChart(cv, model.history);
+    };
+    requestAnimationFrame(() => draw(0));
+  }
+}
+
+function paintConfluence() {
+  const card = $("confluenceCard");
+  if (!card) return;
+  const tier = currentTier();
+  const symbol = ($("symbol") && $("symbol").value.trim()) || "";
+  const asset = whaleAssetId(symbol);
+  if (!asset || !tier.whaleConfluence || !state.result || !state.candles.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  const full = analyze(state.candles);
+  const hadi = evaluateHadiBuy({
+    divergence: state.divergence,
+    rsi: full.snapshot ? full.snapshot.rsi : null,
+    fear: state.fear,
+    breakdown: full.breakdown,
+  });
+  const whaleRead = whaleConfluenceRead(state.whale);
+  $("confluenceContent").innerHTML = renderConfluencePanel(hadi, whaleRead);
+}
+
+let regimeWhaleReq = 0;
+async function loadRegimeWhale(force = false) {
+  const host = $("regimeWhale");
+  if (!host) return;
+  const myReq = ++regimeWhaleReq;
+  host.innerHTML = `<p class="status loading">Loading the Bitcoin whale score…</p>`;
+  let model;
+  try {
+    model = await loadWhaleModel("btc", { force });
+  } catch (err) {
+    model = { available: false, asset: "btc", error: (err && err.message) || "Whale activity failed." };
+  }
+  if (myReq !== regimeWhaleReq) return;
+  host.innerHTML = renderRegimeWhale(model);
 }
 
 // ---------------- On-chain analytics (Bitcoin) ----------------
@@ -5142,18 +5391,24 @@ function render(r, symbol, tier) {
   renderDivergence(r, tier);
   buildChartTf(tier);
   scheduleChart(state.candles, r.indicators);
+  paintConfluence();
 }
 
 // ---------------- RSI divergence engine ----------------
 function renderDivergence(r, tier) {
   const card = $("divCard");
   if (!card) return;
-  if (!tier.confidence) { card.classList.add("hidden"); return; } // Lite+ analytics
+  if (!tier.confidence) {
+    card.classList.add("hidden");
+    state.divergence = null;
+    return;
+  } // Lite+ analytics
 
   const rsi = r.indicators && r.indicators.rsi;
   const candles = state.candles;
   if (!Array.isArray(rsi) || !Array.isArray(candles) || candles.length < 20) {
     card.classList.add("hidden");
+    state.divergence = { available: false, reason: "Not enough price history for divergence analysis." };
     return;
   }
   card.classList.remove("hidden");
@@ -5164,6 +5419,7 @@ function renderDivergence(r, tier) {
   const context = { trendUp, adx: r.adx ? r.adx.adx : null };
 
   const det = detectDivergences(candles, rsi, context);
+  state.divergence = det;
   const pivots = recentPivots(candles, { width: 3, lookback: 120 });
   const comp = compressionState(r.indicators.bollinger, 120);
   const tf = TF_LABELS[$("interval").value] || $("interval").value || "";
@@ -7444,7 +7700,15 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // Market regime (market-wide context) — loads independently, cached 30 min.
   const regimeRefresh = $("regimeRefresh");
-  if (regimeRefresh) regimeRefresh.addEventListener("click", () => loadMarketRegime(true));
+  if (regimeRefresh) regimeRefresh.addEventListener("click", () => {
+    loadMarketRegime(true);
+    loadRegimeWhale(true);
+  });
+  const whaleRefresh = $("whaleRefresh");
+  if (whaleRefresh) whaleRefresh.addEventListener("click", () => {
+    const symbol = $("symbol").value.trim();
+    if (whaleAssetId(symbol)) loadWhale(symbol, currentTier(), true);
+  });
 
   // No login gate in dev mode — go straight into the app with full access.
   hideAuth();
@@ -7452,6 +7716,7 @@ window.addEventListener("DOMContentLoaded", () => {
   run();
   initNews();
   loadMarketRegime();
+  loadRegimeWhale();
 });
 
 

@@ -109,6 +109,7 @@
             <button id="regimeRefresh" class="btn-ghost" title="Refresh market internals">↻</button>
           </div>
           <div id="regimeContent"></div>
+          <div id="regimeWhale"></div>
         </div>
 
         <div id="demoBanner" class="demo-banner hidden">
@@ -178,6 +179,11 @@
               <p id="plainEnglish" class="plain-english"></p>
             </div>
 
+            <div class="card hidden" id="confluenceCard">
+              <h2>⊕ Confluence</h2>
+              <div id="confluenceContent"></div>
+            </div>
+
             <div class="card hidden" id="edgeCard">
               <h2>🎯 Edge analytics <span id="edgeRegime" class="edge-regime"></span></h2>
               <div id="edgeContent"></div>
@@ -203,6 +209,14 @@
             <div class="card hidden" id="accumCard">
               <h2>🐋 Accumulation Radar</h2>
               <div id="accumContent"></div>
+            </div>
+
+            <div class="card hidden" id="whaleCard">
+              <div class="regime-head">
+                <h2>🐳 Whale activity</h2>
+                <button id="whaleRefresh" class="btn-ghost" title="Refresh whale activity">↻</button>
+              </div>
+              <div id="whaleContent"></div>
             </div>
 
             <div class="card hidden" id="onchainCard">

@@ -777,15 +777,17 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
 #tab-analyze #plainEnglishCard { order: 3; }
 #tab-analyze #mainChartCard { order: 4; }
 #tab-analyze #divCard { order: 5; }
-#tab-analyze #edgeCard { order: 6; grid-column: 1 / -1; }  /* full width — no lone gap */
-#tab-analyze #fgCard { order: 7; }
-#tab-analyze #accumCard { order: 8; }
-#tab-analyze #onchainCard { order: 9; }
-#tab-analyze #snapshotCard { order: 10; }
-#tab-analyze #fundamentals { order: 11; }
-#tab-analyze #congressCard { order: 12; }
-#tab-analyze #breakdownCard { order: 13; }
-#tab-analyze #valueCard { order: 14; }
+#tab-analyze #confluenceCard { order: 6; grid-column: 1 / -1; }
+#tab-analyze #edgeCard { order: 7; grid-column: 1 / -1; }  /* full width — no lone gap */
+#tab-analyze #fgCard { order: 8; }
+#tab-analyze #accumCard { order: 9; }
+#tab-analyze #whaleCard { order: 10; grid-column: 1 / -1; }
+#tab-analyze #onchainCard { order: 11; }
+#tab-analyze #snapshotCard { order: 12; }
+#tab-analyze #fundamentals { order: 13; }
+#tab-analyze #congressCard { order: 14; }
+#tab-analyze #breakdownCard { order: 15; }
+#tab-analyze #valueCard { order: 16; }
 
 /* ===== Market Regime engine ===== */
 .regime-card { margin-bottom: 4px; }
@@ -817,3 +819,76 @@ button#analyzeBtn, .btn-upgrade, .tier-btn:not(.current), .btn-buy {
 .congress-tally .buy { color: var(--buy); font-weight: 600; }
 .congress-tally .sell { color: var(--sell); font-weight: 600; }
 #congressContent .pf-table td { vertical-align: middle; }
+
+/* ===== Whale activity + confluence ===== */
+.whale-top { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }
+.whale-dial { flex: none; min-width: 104px; text-align: center; font-size: 34px; font-weight: 800; line-height: 1;
+  padding: 12px 10px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--border); color: var(--muted); }
+.whale-dial span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 4px; }
+.whale-dial.quiet { color: var(--muted); }
+.whale-dial.warm { color: var(--hold); }
+.whale-dial.hot { color: #ff8a4c; }
+.whale-meta { flex: 1; min-width: 0; }
+.whale-name { font-size: 13px; color: var(--muted); letter-spacing: 0.01em; }
+.whale-band { font-size: 20px; font-weight: 800; margin-top: 2px; }
+.whale-band.quiet { color: var(--muted); }
+.whale-band.warm { color: var(--hold); }
+.whale-band.hot { color: #ff8a4c; }
+.whale-sub, .whale-about, .whale-honest, .whale-confluence-note, .cf-lead, .cf-foot, .cf-detail { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.whale-gauge { position: relative; height: 10px; border-radius: 6px; margin: 8px 0 4px; background: var(--panel2); overflow: hidden; }
+.whale-zone { position: absolute; top: 0; bottom: 0; }
+.whale-zone.warm { left: 60%; width: 30%; background: rgba(209,183,58,0.28); }
+.whale-zone.hot { left: 90%; width: 10%; background: rgba(255,138,76,0.45); }
+.whale-now { position: absolute; top: -2px; width: 3px; height: 14px; background: #fff; border-radius: 2px; transform: translateX(-50%); }
+.whale-scale { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-bottom: 10px; }
+.whale-flag { font-size: 13px; line-height: 1.5; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--panel2); }
+.whale-flag.high { border-color: rgba(209,183,58,0.55); }
+.whale-callout { font-size: 13px; line-height: 1.5; border-radius: 10px; padding: 10px 12px; margin: 8px 0;
+  background: rgba(138,148,166,0.08); border: 1px solid var(--border); }
+.whale-callout.hot { background: rgba(255,138,76,0.1); border-color: rgba(255,138,76,0.45); }
+.whale-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+.whale-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.whale-table td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.whale-in { font-weight: 700; }
+.whale-about { margin-top: 2px; }
+.whale-of { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.whale-omitted { margin: 6px 0 10px; padding-left: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.whale-formula { margin: 8px 0 12px; font-size: 13px; line-height: 1.55; }
+.whale-formula summary { cursor: pointer; font-weight: 700; }
+.whale-formula p { color: var(--muted); }
+.whale-weights { margin: 6px 0; padding-left: 18px; }
+.whale-weights li { margin: 6px 0; }
+.whale-src { display: block; font-size: 11.5px; color: var(--muted); }
+.whale-chart { width: 100%; height: 180px; display: block; }
+.whale-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.whale-swatch { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
+.whale-swatch.warm { background: rgba(209,183,58,0.85); }
+.whale-swatch.hot { background: rgba(255,138,76,0.9); }
+.whale-stale { font-size: 12.5px; line-height: 1.5; color: var(--hold); border: 1px solid rgba(209,183,58,0.45);
+  background: rgba(209,183,58,0.08); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; }
+.rg-whale { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rg-whale-k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.rg-whale-v { font-size: 16px; font-weight: 700; margin: 4px 0; }
+.rg-whale-score { font-size: 22px; font-weight: 800; margin-right: 6px; }
+.rg-whale-score.quiet { color: var(--muted); }
+.rg-whale-score.warm { color: var(--hold); }
+.rg-whale-score.hot { color: #ff8a4c; }
+.rg-whale-sub, .rg-whale-bad p { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.cf-head { margin-bottom: 8px; }
+.cf-badge { display: inline-block; font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); }
+.cf-badge.on { color: var(--buy); border-color: rgba(22,199,132,0.5); }
+.cf-badge.off { color: var(--sell); border-color: rgba(226,55,68,0.45); }
+.cf-badge.pending { color: var(--hold); }
+.cf-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--border); }
+.cf-mark { flex: none; width: 64px; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 4px 0; border-radius: 6px; background: var(--panel2); border: 1px solid var(--border); color: var(--muted); }
+.cf-row.yes .cf-mark { color: var(--buy); border-color: rgba(22,199,132,0.45); }
+.cf-row.no .cf-mark { color: var(--sell); border-color: rgba(226,55,68,0.4); }
+.cf-name { font-weight: 700; font-size: 13.5px; }
+.cf-extra { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
+  border: 1px solid rgba(76,154,255,0.45); border-radius: 6px; padding: 1px 5px; margin-left: 6px; vertical-align: middle; }
+.cf-levels { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; }
+.cf-levels .yes::marker { color: var(--buy); }
+.cf-levels .no::marker { color: var(--sell); }
+.cf-row.extra { background: rgba(76,154,255,0.04); margin: 8px -8px 0; padding: 8px; border-radius: 8px; border-top: none; }
+#whaleRefresh { padding: 4px 10px; font-size: 14px; }

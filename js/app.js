@@ -35,6 +35,16 @@ import { computeEdge, edgeAdjustedConfidence, computeRegime } from "./edge.js";
 import { detectDivergences, recentPivots, compressionState } from "./divergence.js";
 import { computeMarketRegime, REGIME_SYMBOLS } from "./regime.js";
 import { isBitcoin, fetchBtcOnChain, computeBtcOnChain } from "./onchain.js";
+import {
+  whaleAssetId,
+  loadWhaleModel,
+  renderWhalePanel,
+  renderRegimeWhale,
+  renderConfluencePanel,
+  drawWhaleChart,
+  evaluateHadiBuy,
+  whaleConfluenceRead,
+} from "./whale.js";
 import { getApiBase, setApiBase, pingBackend, fetchCongressTicker } from "./backend.js";
 
 // Presets across asset classes. `cg` (CoinGecko id) enables crypto fundamentals.
@@ -141,7 +151,7 @@ const TF_LABELS = { "15m": "15 min", "1h": "1 hour", "4h": "4 hour", "1d": "Dail
 const EDGE_HORIZON = { "15m": 16, "1h": 12, "4h": 10, "1d": 10, "1w": 4, "1M": 3 };
 
 const $ = (id) => document.getElementById(id);
-const state = { candles: [], result: null, fundamentals: null };
+const state = { candles: [], result: null, fundamentals: null, fear: null, divergence: null, whale: null };
 
 // DEV MODE: while building, everyone gets full access and login is optional.
 // The tier machinery stays intact — flip this to false to enforce real tiers.
@@ -209,6 +219,9 @@ async function run() {
     }
   }
 
+  state.fear = null;
+  state.divergence = null;
+  state.whale = null;
   const result = analyze(candles, { voters: tier.voters === "all" ? undefined : tier.voters });
   if (fundScore) result.blendedScore = combine(result.score, fundScore.score, 0.7);
   result.fundScore = fundScore;
@@ -229,6 +242,9 @@ async function run() {
 
   // On-chain analytics (Bitcoin) — loads async, non-blocking.
   loadOnChain(symbol, tier);
+
+  // Whale activity (BTC and ETH) — current reading on every tier; history is Pro.
+  loadWhale(symbol, tier);
 
   // Congressional trades (stocks/ETFs, via the backend if configured).
   loadCongress(symbol, tier);
@@ -330,6 +346,8 @@ async function loadSentiment(symbol, tier, result) {
     fgCard.classList.add("hidden");
     accumCard.classList.add("hidden");
     callout.classList.add("hidden");
+    state.fear = { state: !isCrypto ? "hidden" : "hidden" };
+    paintConfluence();
     return;
   }
   const myReq = ++sentimentReqId;
@@ -356,15 +374,107 @@ async function loadSentiment(symbol, tier, result) {
 
   // --- Fear & Greed (market-wide) ---
   fgCard.classList.remove("hidden");
+  state.fear = { state: "loading" };
+  paintConfluence();
   $("fgContent").innerHTML = `<p class="status loading">Loading market sentiment…</p>`;
   try {
     const fg = await fetchFearGreed(31);
     if (myReq !== sentimentReqId) return;
+    state.fear = { state: "ok", value: fg.value, label: fg.label };
     renderFearGreed(fg);
+    paintConfluence();
   } catch (err) {
     if (myReq !== sentimentReqId) return;
+    state.fear = { state: "error", message: err.message || "request failed" };
     $("fgContent").innerHTML = `<p class="val-empty-note">Sentiment index unavailable right now (${esc(err.message)}).</p>`;
+    paintConfluence();
   }
+}
+
+// ---------------- Whale activity (BTC & ETH) ----------------
+let whaleReqId = 0;
+async function loadWhale(symbol, tier, force = false) {
+  const card = $("whaleCard");
+  if (!card) return;
+  const asset = whaleAssetId(symbol);
+  const myReq = ++whaleReqId;
+  if (!asset) {
+    card.classList.add("hidden");
+    state.whale = null;
+    paintConfluence();
+    return;
+  }
+  card.classList.remove("hidden");
+  state.whale = { state: "loading", asset };
+  paintConfluence();
+  $("whaleContent").innerHTML = `<p class="status loading">Loading ${asset === "eth" ? "Ethereum" : "Bitcoin"} whale activity…</p>`;
+  let model;
+  try {
+    model = await loadWhaleModel(asset, { force });
+  } catch (err) {
+    model = { available: false, asset, error: (err && err.message) || "Whale activity failed." };
+  }
+  if (myReq !== whaleReqId) return;
+  state.whale = model;
+  paintWhale(model, tier);
+  paintConfluence();
+}
+
+function paintWhale(model, tier) {
+  const host = $("whaleContent");
+  if (!host) return;
+  const showHistory = !!(tier && tier.whaleHistory);
+  host.innerHTML = renderWhalePanel(model, { showHistory });
+  if (showHistory && model && model.available && model.history && model.history.length > 1) {
+    const draw = (attempt = 0) => {
+      const cv = $("whaleChart");
+      if (!cv) return;
+      if (!cv.clientWidth && attempt < 8) {
+        requestAnimationFrame(() => draw(attempt + 1));
+        return;
+      }
+      drawWhaleChart(cv, model.history);
+    };
+    requestAnimationFrame(() => draw(0));
+  }
+}
+
+function paintConfluence() {
+  const card = $("confluenceCard");
+  if (!card) return;
+  const tier = currentTier();
+  const symbol = ($("symbol") && $("symbol").value.trim()) || "";
+  const asset = whaleAssetId(symbol);
+  if (!asset || !tier.whaleConfluence || !state.result || !state.candles.length) {
+    card.classList.add("hidden");
+    return;
+  }
+  card.classList.remove("hidden");
+  const full = analyze(state.candles);
+  const hadi = evaluateHadiBuy({
+    divergence: state.divergence,
+    rsi: full.snapshot ? full.snapshot.rsi : null,
+    fear: state.fear,
+    breakdown: full.breakdown,
+  });
+  const whaleRead = whaleConfluenceRead(state.whale);
+  $("confluenceContent").innerHTML = renderConfluencePanel(hadi, whaleRead);
+}
+
+let regimeWhaleReq = 0;
+async function loadRegimeWhale(force = false) {
+  const host = $("regimeWhale");
+  if (!host) return;
+  const myReq = ++regimeWhaleReq;
+  host.innerHTML = `<p class="status loading">Loading the Bitcoin whale score…</p>`;
+  let model;
+  try {
+    model = await loadWhaleModel("btc", { force });
+  } catch (err) {
+    model = { available: false, asset: "btc", error: (err && err.message) || "Whale activity failed." };
+  }
+  if (myReq !== regimeWhaleReq) return;
+  host.innerHTML = renderRegimeWhale(model);
 }
 
 // ---------------- On-chain analytics (Bitcoin) ----------------
@@ -802,18 +912,24 @@ function render(r, symbol, tier) {
   renderDivergence(r, tier);
   buildChartTf(tier);
   scheduleChart(state.candles, r.indicators);
+  paintConfluence();
 }
 
 // ---------------- RSI divergence engine ----------------
 function renderDivergence(r, tier) {
   const card = $("divCard");
   if (!card) return;
-  if (!tier.confidence) { card.classList.add("hidden"); return; } // Lite+ analytics
+  if (!tier.confidence) {
+    card.classList.add("hidden");
+    state.divergence = null;
+    return;
+  } // Lite+ analytics
 
   const rsi = r.indicators && r.indicators.rsi;
   const candles = state.candles;
   if (!Array.isArray(rsi) || !Array.isArray(candles) || candles.length < 20) {
     card.classList.add("hidden");
+    state.divergence = { available: false, reason: "Not enough price history for divergence analysis." };
     return;
   }
   card.classList.remove("hidden");
@@ -824,6 +940,7 @@ function renderDivergence(r, tier) {
   const context = { trendUp, adx: r.adx ? r.adx.adx : null };
 
   const det = detectDivergences(candles, rsi, context);
+  state.divergence = det;
   const pivots = recentPivots(candles, { width: 3, lookback: 120 });
   const comp = compressionState(r.indicators.bollinger, 120);
   const tf = TF_LABELS[$("interval").value] || $("interval").value || "";
@@ -3104,7 +3221,15 @@ window.addEventListener("DOMContentLoaded", () => {
 
   // Market regime (market-wide context) — loads independently, cached 30 min.
   const regimeRefresh = $("regimeRefresh");
-  if (regimeRefresh) regimeRefresh.addEventListener("click", () => loadMarketRegime(true));
+  if (regimeRefresh) regimeRefresh.addEventListener("click", () => {
+    loadMarketRegime(true);
+    loadRegimeWhale(true);
+  });
+  const whaleRefresh = $("whaleRefresh");
+  if (whaleRefresh) whaleRefresh.addEventListener("click", () => {
+    const symbol = $("symbol").value.trim();
+    if (whaleAssetId(symbol)) loadWhale(symbol, currentTier(), true);
+  });
 
   // No login gate in dev mode — go straight into the app with full access.
   hideAuth();
@@ -3112,4 +3237,5 @@ window.addEventListener("DOMContentLoaded", () => {
   run();
   initNews();
   loadMarketRegime();
+  loadRegimeWhale();
 });
