@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAmount, parseDate, normType, normalizeHouse, normalizeSenate } from "../src/congress.js";
-import { entitlementsFor, limitFor, requireEntitlement } from "../src/entitlements.js";
+import { entitlementsFor, limitFor, requireEntitlement, highestTier } from "../src/entitlements.js";
 
 test("parseAmount handles ranges, single values and 'Over'", () => {
   assert.deepEqual(parseAmount("$1,001 - $15,000"), [1001, 15000]);
@@ -71,4 +71,11 @@ test("requireEntitlement middleware allows/denies correctly", () => {
   const res = { status: (c) => { code = c; return { json: () => {} }; } };
   mw({ user: { tier: "free" } }, res, () => { throw new Error("should not call next"); });
   assert.equal(code, 403);
+});
+
+test("highestTier picks the best active tier and defaults to free", () => {
+  assert.equal(highestTier([]), "free");
+  assert.equal(highestTier(["lite", "pro", "free"]), "pro");
+  assert.equal(highestTier(["lite"]), "lite");
+  assert.equal(highestTier(["bogus"]), "free");
 });
