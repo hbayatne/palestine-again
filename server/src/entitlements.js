@@ -74,3 +74,14 @@ export function limitFor(tier, key) {
   const ent = entitlementsFor(tier);
   return typeof ent[key] === "number" ? ent[key] : 0;
 }
+
+// Rank tiers so a user with several subscriptions gets the best one that is
+// still active. Used by billing.js when a webhook arrives.
+const TIER_RANK = { free: 0, lite: 1, pro: 2 };
+export function highestTier(tiers) {
+  let best = "free";
+  for (const t of tiers || []) {
+    if ((TIER_RANK[t] ?? -1) > TIER_RANK[best]) best = t;
+  }
+  return best;
+}

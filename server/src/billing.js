@@ -6,6 +6,7 @@ import Stripe from "stripe";
 import { config } from "./config.js";
 import { one, query } from "./db.js";
 import { authRequired } from "./auth.js";
+import { highestTier } from "./entitlements.js";
 
 const stripe = config.stripe.secretKey ? new Stripe(config.stripe.secretKey) : null;
 
@@ -53,6 +54,9 @@ billingRouter.post("/portal", requireStripe, authRequired, async (req, res) => {
   res.json({ url: session.url });
 });
 
+// Statuses that keep a paid tier (past_due = grace while Stripe retries the card).
+const ACTIVE_STATUSES = ["trialing", "active", "past_due"];
+
 // Map a Stripe price id back to our tier name.
 function tierForPrice(priceId) {
   if (priceId && priceId === config.stripe.prices.pro) return "pro";
@@ -65,8 +69,10 @@ async function syncSubscription(sub) {
   const user = await one("SELECT * FROM users WHERE stripe_customer_id = $1", [customerId]);
   if (!user) return;
   const priceId = sub.items?.data?.[0]?.price?.id || null;
-  const active = ["trialing", "active", "past_due"].includes(sub.status);
+  const active = ACTIVE_STATUSES.includes(sub.status);
   const tier = active ? tierForPrice(priceId) : "free";
+  // Newer Stripe API versions moved current_period_end onto the subscription item.
+  const periodEnd = sub.current_period_end || sub.items?.data?.[0]?.current_period_end || null;
 
   await query(
     `INSERT INTO subscriptions (user_id, stripe_subscription_id, stripe_price_id, tier, status, current_period_end, cancel_at_period_end)
@@ -74,9 +80,16 @@ async function syncSubscription(sub) {
      ON CONFLICT (stripe_subscription_id) DO UPDATE SET
        stripe_price_id = EXCLUDED.stripe_price_id, tier = EXCLUDED.tier, status = EXCLUDED.status,
        current_period_end = EXCLUDED.current_period_end, cancel_at_period_end = EXCLUDED.cancel_at_period_end, updated_at = now()`,
-    [user.id, sub.id, priceId, tier, sub.status, sub.current_period_end || null, sub.cancel_at_period_end || false]
+    [user.id, sub.id, priceId, tier, sub.status, periodEnd, sub.cancel_at_period_end || false]
   );
-  await query("UPDATE users SET tier = $1, updated_at = now() WHERE id = $2", [tier, user.id]);
+  // users.tier = best tier across ALL of the user's still-active subscriptions, so a
+  // late "deleted" event for an old plan can't downgrade someone on a newer plan.
+  const rows = await query(
+    "SELECT tier FROM subscriptions WHERE user_id = $1 AND status = ANY($2::text[])",
+    [user.id, ACTIVE_STATUSES]
+  );
+  const best = highestTier((rows.rows || rows || []).map((r) => r.tier));
+  await query("UPDATE users SET tier = $1, updated_at = now() WHERE id = $2", [best, user.id]);
 }
 
 // Stripe webhook. MUST receive the raw body — index.js mounts it with
