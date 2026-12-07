@@ -104,7 +104,8 @@ export async function stripeWebhookHandler(req, res) {
   }
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const s = event.data.object;
         if (s.subscription) {
           const sub = await stripe.subscriptions.retrieve(s.subscription);
@@ -114,9 +115,20 @@ export async function stripeWebhookHandler(req, res) {
       }
       case "customer.subscription.created":
       case "customer.subscription.updated":
-      case "customer.subscription.deleted":
-        await syncSubscription(event.data.object);
+      case "customer.subscription.deleted": {
+        // Stripe does not guarantee delivery order, and a retried old event would carry a stale
+        // status (e.g. a late "updated: active" after "deleted"). Re-read the subscription so the
+        // tier always follows Stripe's current state, not the event snapshot.
+        const snap = event.data.object;
+        let current = snap;
+        try {
+          current = await stripe.subscriptions.retrieve(snap.id);
+        } catch (e) {
+          if (e?.code !== "resource_missing") throw e; // gone entirely: fall back to the event
+        }
+        await syncSubscription(current);
         break;
+      }
       default:
         break; // ignore the rest
     }
