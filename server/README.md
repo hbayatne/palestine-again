@@ -41,6 +41,7 @@ npm start                 # http://localhost:8080/health
 | POST | `/auth/signup` | – | `{email,password}` → `{token,user}` |
 | POST | `/auth/login` | – | `{email,password}` → `{token,user}` |
 | GET  | `/auth/me` | Bearer | current user + entitlements |
+| GET  | `/billing/plans` | – | which plans are purchasable now (all `false` until the Stripe key and `STRIPE_PRICE_<PLAN>` are set; no ids exposed) |
 | POST | `/billing/checkout` | Bearer | `{plan:"lite"\|"pro"}` → Stripe Checkout URL |
 | POST | `/billing/portal` | Bearer | Stripe billing-portal URL |
 | POST | `/billing/webhook` | Stripe sig | subscription lifecycle → tier (source of truth) |

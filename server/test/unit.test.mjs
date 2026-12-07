@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAmount, parseDate, normType, normalizeHouse, normalizeSenate } from "../src/congress.js";
 import { entitlementsFor, limitFor, requireEntitlement, highestTier } from "../src/entitlements.js";
+import { plansStatus } from "../src/billing.js";
 
 test("parseAmount handles ranges, single values and 'Over'", () => {
   assert.deepEqual(parseAmount("$1,001 - $15,000"), [1001, 15000]);
@@ -78,4 +79,17 @@ test("highestTier picks the best active tier and defaults to free", () => {
   assert.equal(highestTier(["lite", "pro", "free"]), "pro");
   assert.equal(highestTier(["lite"]), "lite");
   assert.equal(highestTier(["bogus"]), "free");
+});
+
+test("plansStatus is inert until the Stripe key and that plan's price are set", () => {
+  const cfg = (secretKey, prices) => ({ stripe: { secretKey, prices } });
+  assert.deepEqual(plansStatus(cfg(undefined, {})), { configured: false, plans: [{ plan: "lite", purchasable: false }, { plan: "pro", purchasable: false }] });
+  // prices without a key: still not purchasable
+  assert.equal(plansStatus(cfg("", { lite: "price_a", pro: "price_b" })).plans.some((p) => p.purchasable), false);
+  // key + only one price: only that plan is purchasable
+  const one = plansStatus(cfg("sk_test_x", { lite: "price_a" }));
+  assert.deepEqual(one.plans.map((p) => p.purchasable), [true, false]);
+  assert.equal(one.configured, true);
+  // never leaks ids
+  assert.equal(JSON.stringify(one).includes("price_a"), false);
 });
