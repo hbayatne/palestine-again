@@ -18,6 +18,18 @@ function requireStripe(req, res, next) {
 
 export const billingRouter = express.Router();
 
+// Which plans can be bought right now. Public and read-only; never exposes price ids or keys.
+// Inert by design: every plan reports purchasable:false until STRIPE_SECRET_KEY and that plan's
+// STRIPE_PRICE_<PLAN> are both set.
+export function plansStatus(cfg = config) {
+  const configured = Boolean(cfg.stripe.secretKey);
+  return {
+    configured,
+    plans: ["lite", "pro"].map((plan) => ({ plan, purchasable: configured && Boolean(cfg.stripe.prices[plan]) })),
+  };
+}
+billingRouter.get("/plans", (_req, res) => res.json(plansStatus()));
+
 // Start a Checkout session for a plan. Body: { plan: "lite" | "pro" }.
 billingRouter.post("/checkout", requireStripe, authRequired, async (req, res) => {
   const plan = String(req.body?.plan || "").toLowerCase();
