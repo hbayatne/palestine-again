@@ -79,3 +79,13 @@ test("highestTier picks the best active tier and defaults to free", () => {
   assert.equal(highestTier(["lite"]), "lite");
   assert.equal(highestTier(["bogus"]), "free");
 });
+
+import { masterCodeMatches, compSubscriptionId } from "../src/masterCode.js";
+test("master code: disabled when unset/short, exact match only", () => {
+  assert.equal(masterCodeMatches("x", ""), false);
+  assert.equal(masterCodeMatches("short", "short"), false);
+  assert.equal(masterCodeMatches(" abcdefghijklmnop ", "abcdefghijklmnop"), true);
+  assert.equal(masterCodeMatches("abcdefghijklmnoq", "abcdefghijklmnop"), false);
+  assert.equal(masterCodeMatches(undefined, "abcdefghijklmnop"), false);
+  assert.equal(compSubscriptionId(7), "comp_7");
+});

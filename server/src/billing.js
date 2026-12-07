@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import { one, query } from "./db.js";
 import { authRequired } from "./auth.js";
 import { highestTier } from "./entitlements.js";
+import { masterCodeMatches, compSubscriptionId } from "./masterCode.js";
 
 const stripe = config.stripe.secretKey ? new Stripe(config.stripe.secretKey) : null;
 
@@ -17,6 +18,29 @@ function requireStripe(req, res, next) {
 }
 
 export const billingRouter = express.Router();
+
+// Redeem the master access code: top tier (pro) with no payment. Body: { code }.
+// Works even when Stripe is not configured.
+const redeemAttempts = new Map();
+billingRouter.post("/redeem", authRequired, async (req, res) => {
+  const key = `${req.ip}|${req.user.id}`;
+  const now = Date.now();
+  const prev = redeemAttempts.get(key);
+  const rec = prev && now - prev.t < 15 * 60 * 1000 ? prev : { n: 0, t: now };
+  if (rec.n >= 5) return res.status(429).json({ error: "too_many_attempts" });
+  rec.n += 1;
+  redeemAttempts.set(key, rec);
+  if (!masterCodeMatches(req.body?.code)) return res.status(403).json({ error: "invalid_code" });
+  redeemAttempts.delete(key);
+  await query(
+    `INSERT INTO subscriptions (user_id, stripe_subscription_id, stripe_price_id, tier, status)
+     VALUES ($1, $2, NULL, 'pro', 'active')
+     ON CONFLICT (stripe_subscription_id) DO UPDATE SET tier = 'pro', status = 'active', updated_at = now()`,
+    [req.user.id, compSubscriptionId(req.user.id)]
+  );
+  await query("UPDATE users SET tier = 'pro', updated_at = now() WHERE id = $1", [req.user.id]);
+  res.json({ ok: true, tier: "pro" });
+});
 
 // Start a Checkout session for a plan. Body: { plan: "lite" | "pro" }.
 billingRouter.post("/checkout", requireStripe, authRequired, async (req, res) => {
