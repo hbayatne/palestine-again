@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { config } from "./config.js";
 import { one, query } from "./db.js";
 import { entitlementsFor } from "./entitlements.js";
+import { withAdminAccess } from "./adminAccess.js";
 
 export const authRouter = express.Router();
 
@@ -16,6 +17,7 @@ function issueToken(user) {
 }
 
 function publicUser(u) {
+  u = withAdminAccess(u);
   return { id: u.id, email: u.email, tier: u.tier, entitlements: entitlementsFor(u.tier) };
 }
 
@@ -56,7 +58,7 @@ export async function authRequired(req, res, next) {
     const payload = jwt.verify(token, config.jwtSecret);
     const user = await one("SELECT * FROM users WHERE id = $1", [payload.sub]);
     if (!user) return res.status(401).json({ error: "user_not_found" });
-    req.user = user;
+    req.user = withAdminAccess(user);
     next();
   } catch {
     return res.status(401).json({ error: "invalid_token" });
