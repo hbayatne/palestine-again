@@ -80,12 +80,17 @@ test("highestTier picks the best active tier and defaults to free", () => {
   assert.equal(highestTier(["bogus"]), "free");
 });
 
-import { masterCodeMatches, compSubscriptionId } from "../src/masterCode.js";
-test("master code: disabled when unset/short, exact match only", () => {
-  assert.equal(masterCodeMatches("x", ""), false);
-  assert.equal(masterCodeMatches("short", "short"), false);
-  assert.equal(masterCodeMatches(" abcdefghijklmnop ", "abcdefghijklmnop"), true);
-  assert.equal(masterCodeMatches("abcdefghijklmnoq", "abcdefghijklmnop"), false);
-  assert.equal(masterCodeMatches(undefined, "abcdefghijklmnop"), false);
-  assert.equal(compSubscriptionId(7), "comp_7");
+import { isAllowlisted, withAdminAccess } from "../src/adminAccess.js";
+test("admin allowlist: named emails only, optional expiry, revocable", () => {
+  assert.equal(isAllowlisted("a@b.com", new Date(), ""), false);
+  assert.equal(isAllowlisted("A@B.com", new Date(), " a@b.com , c@d.com"), true);
+  assert.equal(isAllowlisted("x@b.com", new Date(), "a@b.com"), false);
+  assert.equal(isAllowlisted("t@x.com", new Date("2026-12-31T12:00:00Z"), "t@x.com:2026-12-31"), true);
+  assert.equal(isAllowlisted("t@x.com", new Date("2027-01-01T00:00:01Z"), "t@x.com:2026-12-31"), false);
+  const prev = process.env.ADMIN_EMAILS;
+  process.env.ADMIN_EMAILS = "a@b.com";
+  assert.equal(withAdminAccess({ id: 1, email: "a@b.com", tier: "free" }).tier, "pro");
+  process.env.ADMIN_EMAILS = "";
+  assert.equal(withAdminAccess({ id: 1, email: "a@b.com", tier: "free" }).tier, "free");
+  process.env.ADMIN_EMAILS = prev ?? "";
 });
