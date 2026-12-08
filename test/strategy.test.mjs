@@ -19,6 +19,23 @@ function uptrendBreakout(n = 80) {
   return c;
 }
 
+test("missing or malformed market data is a no-trade, not a throw", () => {
+  for (const bad of [null, undefined, "nope", { close: 1 }, []]) {
+    const r = evaluate(bad, 10000);
+    assert.equal(r.action, "NO_TRADE");
+    assert.match(r.reason, /missing|malformed/i);
+  }
+  const broken = Array.from({ length: 80 }, (_, i) => ({
+    time: i, open: 10, high: 11, low: 9, close: 10, volume: 100,
+  }));
+  broken[40] = { time: 40, open: 10, high: 11, low: 9, close: "n/a", volume: 100 };
+  const r = evaluate(broken, 10000);
+  assert.equal(r.action, "NO_TRADE");
+  assert.match(r.reason, /malformed/);
+  assert.equal(evaluate(uptrendBreakout(), 0).action, "NO_TRADE");
+  assert.equal(evaluate(uptrendBreakout(), "nope").action, "NO_TRADE");
+});
+
 test("rejects when there is not enough history", () => {
   const r = evaluate([{ time: 0, open: 1, high: 1, low: 1, close: 1, volume: 1 }], 10000);
   assert.equal(r.action, "NO_TRADE");

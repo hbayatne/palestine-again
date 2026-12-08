@@ -33,6 +33,7 @@
 //   log(msg)                          (optional human-readable trace)
 // }
 
+import { describeCandles } from "./candles.js";
 import { evaluateMTF } from "./mtf.js";
 import * as guard from "./risk-guard.js";
 import { managePosition, checkScaleOut } from "./trade-manager.js";
@@ -51,23 +52,64 @@ export async function runCycle(deps, watchlist, state, cfg, opts = {}) {
   const evalFn = opts.evaluate || evaluateMTF;
   const actions = [];
 
-  const equity = await deps.getEquity();
-  const cash = deps.getCash ? await deps.getCash() : null;
-  guard.markEquity(state, equity);          // ratchet high-water mark
-  state = guard.rollDay(state, equity);
-
   const record = (rec) => {
     const full = { cycle: cycleId, mode, dryRun, ...rec };
     audit.append(full);
     return full;
   };
 
+  if (!state || typeof state !== "object") {
+    record({ kind: "DATA_ERROR", reason: "Risk state is missing.", placed: false });
+    return { ok: false, actions, state, equity: null, cash: null, mode, dryRun, error: "bad-state" };
+  }
+  if (!Array.isArray(state.openPositions)) state.openPositions = [];
+  if (!cfg || typeof cfg !== "object") {
+    record({ kind: "DATA_ERROR", reason: "Risk config is missing.", placed: false });
+    return { ok: false, actions, state, equity: null, cash: null, mode, dryRun, error: "bad-config" };
+  }
+
+  let equity;
+  try {
+    equity = await deps.getEquity();
+  } catch (err) {
+    record({ kind: "DATA_ERROR", reason: `Equity read failed: ${err?.message || err}`, placed: false });
+    return { ok: false, actions, state, equity: null, cash: null, mode, dryRun, error: "equity-unavailable" };
+  }
+  if (!Number.isFinite(Number(equity))) {
+    record({ kind: "DATA_ERROR", reason: "Equity is missing or not a finite number.", placed: false });
+    return { ok: false, actions, state, equity: null, cash: null, mode, dryRun, error: "equity-unavailable" };
+  }
+  equity = Number(equity);
+
+  let cash = null;
+  if (deps.getCash) {
+    try {
+      cash = await deps.getCash();
+    } catch (err) {
+      record({ kind: "DATA_ERROR", reason: `Cash read failed: ${err?.message || err}`, placed: false });
+      return { ok: false, actions, state, equity, cash: null, mode, dryRun, error: "cash-unavailable" };
+    }
+    if (cash != null && cash !== "" && !Number.isFinite(Number(cash))) {
+      record({ kind: "DATA_ERROR", reason: "Cash is missing or not a finite number.", placed: false });
+      return { ok: false, actions, state, equity, cash: null, mode, dryRun, error: "cash-unavailable" };
+    }
+    cash = cash == null || cash === "" ? null : Number(cash);
+  }
+
+  guard.markEquity(state, equity);          // ratchet high-water mark
+  state = guard.rollDay(state, equity);
+
   // ---- 1. Manage open positions -------------------------------------------
   // Exits and scale-outs REDUCE risk, so they are allowed to execute without a
   // fresh approval (dryRun still blocks them in paper mode).
   for (const pos of [...state.openPositions]) {
-    const entryCandles = await deps.fetchCandles(pos.symbol, "entry");
-    if (!entryCandles?.length) continue;
+    const loaded = await readBook(deps, pos.symbol, "entry");
+    if (!loaded.ok) {
+      record({ kind: "DATA_ERROR", symbol: pos.symbol, reason: loaded.reason, placed: false });
+      log(`DATA ${pos.symbol}: ${loaded.reason}`);
+      continue;
+    }
+    const entryCandles = loaded.candles;
     const last = entryCandles[entryCandles.length - 1];
     const long = pos.side === "LONG";
 
@@ -77,13 +119,14 @@ export async function runCycle(deps, watchlist, state, cfg, opts = {}) {
       const act = { type: "SCALE_OUT", symbol: pos.symbol, side: pos.side, shares: so.shares,
         price: so.price, reason: so.reason };
       actions.push(act);
-      record({ kind: "SCALE_OUT", symbol: pos.symbol, side: pos.side, shares: so.shares,
-        price: so.price, reason: so.reason, approved: true, placed: canPlace });
+      let placedScale = false;
       if (canPlace) {
         act.approved = true; // risk-reducing sell — auto-approved
-        await deps.execute(act);
-        pos.shares -= so.shares; pos.scaledOut = true; pos.target = null;
+        placedScale = await place(deps, act, record, log);
+        if (placedScale) { pos.shares -= so.shares; pos.scaledOut = true; pos.target = null; }
       }
+      record({ kind: "SCALE_OUT", symbol: pos.symbol, side: pos.side, shares: so.shares,
+        price: so.price, reason: so.reason, approved: true, placed: placedScale });
       log(`SCALE_OUT ${pos.symbol} ${so.shares} @ ${so.price} (${so.reason})${canPlace ? "" : " [paper]"}`);
     }
 
@@ -96,20 +139,34 @@ export async function runCycle(deps, watchlist, state, cfg, opts = {}) {
       const act = { type: "EXIT", symbol: pos.symbol, side: pos.side, shares: pos.shares,
         price: exitPrice, reason: hitStop ? (pos.beMoved ? "trail/BE stop" : "stop") : "target", pnl: round(pnl) };
       actions.push(act);
+      let placedExit = false;
+      if (canPlace) {
+        act.approved = true;
+        placedExit = await place(deps, act, record, log);
+        if (placedExit) guard.recordExit(state, pos.symbol, pnl);
+      }
       record({ kind: "EXIT", symbol: pos.symbol, side: pos.side, shares: pos.shares,
-        price: exitPrice, reason: act.reason, pnl: act.pnl, approved: true, placed: canPlace });
-      if (canPlace) { act.approved = true; await deps.execute(act); guard.recordExit(state, pos.symbol, pnl); }
+        price: exitPrice, reason: act.reason, pnl: act.pnl, approved: true, placed: placedExit });
       log(`EXIT ${pos.symbol} @ ${exitPrice} (${act.reason}) pnl ${act.pnl}${canPlace ? "" : " [paper]"}`);
       continue;
     }
 
     // (c) ratchet the stop for next cycle
-    const mg = managePosition(pos, entryCandles, opts.mgmt);
-    for (const a of mg.actions) log(`  ${pos.symbol}: ${a.reason} → stop ${a.to}`);
+    try {
+      const mg = managePosition(pos, entryCandles, opts.mgmt);
+      for (const a of mg.actions) log(`  ${pos.symbol}: ${a.reason} → stop ${a.to}`);
+    } catch (err) {
+      record({ kind: "DATA_ERROR", symbol: pos.symbol, reason: `Position update failed: ${err?.message || err}`, placed: false });
+      log(`DATA ${pos.symbol}: position update failed`);
+    }
   }
 
   // ---- 2. Scan for new entries --------------------------------------------
-  for (const symbol of watchlist) {
+  const names = Array.isArray(watchlist) ? watchlist : [];
+  if (!Array.isArray(watchlist)) {
+    record({ kind: "DATA_ERROR", reason: "Watchlist is missing.", placed: false });
+  }
+  for (const symbol of names) {
     const pre = guard.canTrade(state, cfg, equity, { symbol, cash });
     if (!pre.ok) {
       record({ kind: "SKIP", symbol, reason: pre.reason, approved: false, placed: false });
@@ -118,15 +175,38 @@ export async function runCycle(deps, watchlist, state, cfg, opts = {}) {
     }
 
     const [entry, daily, weekly] = await Promise.all([
-      deps.fetchCandles(symbol, "entry"),
-      deps.fetchCandles(symbol, "daily"),
-      deps.fetchCandles(symbol, "weekly"),
+      readBook(deps, symbol, "entry"),
+      readOptionalBook(deps, symbol, "daily"),
+      readOptionalBook(deps, symbol, "weekly"),
     ]);
-    const sig = await evalFn({ entry, daily, weekly },
-      equity, { riskPct: cfg.riskPerTradePct, maxPositionPct: cfg.maxPositionPct, ...opts.strategy });
+    if (!entry.ok || !daily.ok || !weekly.ok) {
+      const reason = (!entry.ok && entry.reason) || (!daily.ok && daily.reason) || weekly.reason;
+      record({ kind: "DATA_ERROR", symbol, reason, placed: false });
+      log(`DATA ${symbol}: ${reason}`);
+      continue;
+    }
+    let sig;
+    try {
+      sig = await evalFn({ entry: entry.candles, daily: daily.candles, weekly: weekly.candles },
+        equity, { riskPct: cfg.riskPerTradePct, maxPositionPct: cfg.maxPositionPct, ...opts.strategy });
+    } catch (err) {
+      record({ kind: "DATA_ERROR", symbol, reason: `Signal failed: ${err?.message || err}`, placed: false });
+      log(`DATA ${symbol}: signal failed`);
+      continue;
+    }
+    if (!sig || typeof sig !== "object" || !["NO_TRADE", "BUY", "SELL_SHORT"].includes(sig.action)) {
+      record({ kind: "DATA_ERROR", symbol, reason: "Signal engine returned malformed output.", placed: false });
+      log(`DATA ${symbol}: malformed signal`);
+      continue;
+    }
     if (sig.action === "NO_TRADE") {
       record({ kind: "NO_TRADE", symbol, reason: sig.reason, approved: false, placed: false });
       log(`${symbol}: ${sig.reason}`);
+      continue;
+    }
+    if (!Number.isFinite(Number(sig.shares)) || Number(sig.shares) <= 0 || !Number.isFinite(Number(sig.entry))) {
+      record({ kind: "DATA_ERROR", symbol, reason: "Signal engine returned a trade with no finite size or price.", placed: false });
+      log(`DATA ${symbol}: trade is missing size or price`);
       continue;
     }
 
@@ -156,25 +236,77 @@ export async function runCycle(deps, watchlist, state, cfg, opts = {}) {
       }
     }
 
-    record({ kind: "ENTER", symbol, side: act.side, shares: act.shares, entry: act.entry,
-      stop: act.stop, target: act.target, notional: sig.notional, confidence: act.confidence,
-      setup: act.setup, reason: act.plan, approved, placed: approved });
+    if (!approved) {
+      record({ kind: "ENTER", symbol, side: act.side, shares: act.shares, entry: act.entry,
+        stop: act.stop, target: act.target, notional: sig.notional, confidence: act.confidence,
+        setup: act.setup, reason: act.plan, approved, placed: false });
+    }
 
     if (approved) {
       act.approved = true; // human said yes — stamp it so the executor can verify
-      await deps.execute(act);
-      guard.recordEntry(state, { symbol, side: act.side, shares: act.shares,
-        entry: act.entry, stop: act.stop, initialStop: act.stop,
-        riskPerShare: Math.abs(act.entry - act.stop), target: act.target,
-        riskDollars: act.riskDollars, beMoved: false, scaledOut: false });
-      log(`ENTER ${symbol} (APPROVED): ${sig.plan}`);
+      const placed = await place(deps, act, record, log);
+      record({ kind: "ENTER", symbol, side: act.side, shares: act.shares, entry: act.entry,
+        stop: act.stop, target: act.target, notional: sig.notional, confidence: act.confidence,
+        setup: act.setup, reason: act.plan, approved: true, placed });
+      if (placed) {
+        guard.recordEntry(state, { symbol, side: act.side, shares: act.shares,
+          entry: act.entry, stop: act.stop, initialStop: act.stop,
+          riskPerShare: Math.abs(act.entry - act.stop), target: act.target,
+          riskDollars: act.riskDollars, beMoved: false, scaledOut: false });
+        log(`ENTER ${symbol} (APPROVED): ${sig.plan}`);
+      } else {
+        act.status = "EXEC_FAILED";
+        log(`ENTER ${symbol} failed to place: ${sig.plan}`);
+      }
     } else {
       act.status = canPlace ? "AWAITING_APPROVAL" : "PROPOSED";
       log(`PROPOSE ${symbol}${canPlace ? " (needs approval)" : " [paper]"}: ${sig.plan}`);
     }
   }
 
-  return { actions, state, equity, cash, mode, dryRun };
+  return { ok: true, actions, state, equity, cash, mode, dryRun };
+}
+
+async function readBook(deps, symbol, timeframe) {
+  const raw = await fetchRaw(deps, symbol, timeframe);
+  if (!raw.ok) return raw;
+  return describeCandles(raw.value);
+}
+
+async function readOptionalBook(deps, symbol, timeframe) {
+  const raw = await fetchRaw(deps, symbol, timeframe);
+  if (!raw.ok) return raw;
+  if (raw.value == null) return { ok: true, candles: null };
+  if (Array.isArray(raw.value) && raw.value.length === 0) return { ok: true, candles: null };
+  return describeCandles(raw.value);
+}
+
+async function fetchRaw(deps, symbol, timeframe) {
+  if (typeof deps.fetchCandles !== "function") {
+    return { ok: false, reason: "Market data is missing: fetchCandles is not configured." };
+  }
+  try {
+    return { ok: true, value: await deps.fetchCandles(symbol, timeframe) };
+  } catch (err) {
+    return { ok: false, reason: `Market data request failed: ${err?.message || err}` };
+  }
+}
+
+// Returns true only when execute() resolved. A throw is a failed place, not a
+// position change — the loop keeps scanning the rest of the book.
+async function place(deps, action, record, log) {
+  if (typeof deps.execute !== "function") {
+    record({ kind: "EXEC_ERROR", symbol: action.symbol, type: action.type, reason: "execute is not configured", placed: false });
+    return false;
+  }
+  try {
+    await deps.execute(action);
+    return true;
+  } catch (err) {
+    record({ kind: "EXEC_ERROR", symbol: action.symbol, type: action.type, reason: err?.message || String(err), placed: false });
+    log(`execute failed for ${action.symbol}: ${err?.message || err}`);
+    return false;
+  }
 }
 
 // $ already held in `symbol` at the given mark price (0 if flat). Lets the

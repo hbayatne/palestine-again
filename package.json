@@ -6,7 +6,10 @@
   "description": "Breakout / change-of-structure trading engine with portfolio safety rails.",
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "lint": "node scripts/check-syntax.mjs",
     "build": "node build.mjs",
+    "paper": "node js/run-paper.mjs",
+    "paper:report": "node js/run-paper.mjs report",
     "loop:demo": "node js/run-loop-demo.mjs",
     "safety:demo": "node js/run-safety-demo.mjs"
   }
